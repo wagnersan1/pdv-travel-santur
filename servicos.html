@@ -1,0 +1,441 @@
+<!--
+    =======================================================================================
+    ARQUIVO DO SISTEMA: servicos.html
+    DESCRIÇÃO: Módulo de Catálogo de Serviços/Produtos com CRUD completo.
+    =======================================================================================
+-->
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <title>Serviços - PDV Turismo</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js"></script>
+</head>
+
+<body>
+
+  <div class="header">
+    <h2>🌎 SISTEMA PDV TURISMO</h2>
+    <div class="user" id="userDisplay">👤 Cargando...</div>
+    <div style="text-align: left; margin-bottom: 20px;">
+      <button type="button" onclick="abrir('index')"
+        style="background-color: #34495e; color: white; padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; width: auto; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+        ⬅️ Voltar ao Dashboard
+      </button>
+    </div>
+  </div>
+
+  <style>
+    .container {
+      padding: 20px;
+    }
+
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.5);
+      overflow: auto;
+    }
+
+    .modal-content {
+      background-color: #fefefe;
+      margin: 5% auto;
+      padding: 24px;
+      border-radius: 12px;
+      width: 90%;
+      max-width: 650px;
+      box-shadow: 0px 10px 25px rgba(0, 0, 0, 0.3);
+    }
+
+    .close-modal {
+      color: #aaa;
+      float: right;
+      font-size: 28px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .close-modal:hover {
+      color: black;
+    }
+
+    .form-group {
+      margin-bottom: 15px;
+    }
+
+    .form-group label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 5px;
+      font-size: 13px;
+      color: #555;
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      padding: 10px;
+      box-sizing: border-box;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    .btn-salvar {
+      background: #27ae60;
+      color: white;
+      padding: 12px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      width: 100%;
+      font-size: 16px;
+      margin-top: 10px;
+    }
+
+    .btn-salvar:hover {
+      background: #219150;
+    }
+
+    .table-wrapper {
+      background: white;
+      border-radius: 10px;
+      overflow: auto;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1100px;
+    }
+
+    th {
+      background: #2c3e50;
+      color: white;
+      padding: 12px 8px;
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    td {
+      padding: 10px 8px;
+      border-bottom: 1px solid #eee;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    tr:hover {
+      background-color: #f9f9f9;
+    }
+
+    .actions-btns {
+      display: flex;
+      gap: 5px;
+      justify-content: center;
+    }
+
+    .btn-edit {
+      background: #3498db;
+      color: white;
+      border: none;
+      padding: 5px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .btn-del {
+      background: #e74c3c;
+      color: white;
+      border: none;
+      padding: 5px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .badge {
+      padding: 4px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: bold;
+    }
+
+    .badge-si {
+      background: #d5f5e3;
+      color: #27ae60;
+    }
+
+    .badge-no {
+      background: #fadbd8;
+      color: #e74c3c;
+    }
+  </style>
+
+  <div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <h3 style="margin:0; color: #2c3e50;">📋 Lista de Serviços Disponíveis</h3>
+      <button id="btnNovoServico"
+        style="display:none; background-color: #27ae60; color: white; padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+        ➕ Novo Serviço
+      </button>
+    </div>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 50px;">ID</th>
+            <th>Serviço</th>
+            <th>Categoria</th>
+            <th>Preços (AD/CR/BB)</th>
+            <th>Moeda</th>
+            <th>Custos (N/M)</th>
+            <th>Fornecedor</th>
+            <th>Responsável</th>
+            <th>Status</th>
+            <th>Descrição</th>
+            <th style="width: 100px;">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="listaServicos">
+          <tr>
+            <td colspan="11" style="padding: 40px; color: #888;">⌛ Carregando dados da planilha...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div id="modalServico" class="modal">
+    <div class="modal-content">
+      <span class="close-modal" onclick="fecharModal()">&times;</span>
+      <h3 id="modalTitle">Cadastrar Novo Serviço</h3>
+      <form id="formServico" onsubmit="event.preventDefault(); salvarServico();">
+        <input type="hidden" id="s_id">
+
+        <div style="display:flex; gap:10px;">
+          <div class="form-group" style="flex:2;">
+            <label>Nome do Serviço</label>
+            <input type="text" id="s_nome" required>
+          </div>
+          <div class="form-group" style="flex:1;">
+            <label>Categoria</label>
+            <input type="text" id="s_categoria" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Descrição</label>
+          <textarea id="s_descricao" rows="2"></textarea>
+        </div>
+
+        <div style="display:flex; gap:10px;">
+          <div class="form-group" style="flex:1;"><label>Preço Adulto</label><input type="number" step="0.01"
+              id="s_preco_ad" required></div>
+          <div class="form-group" style="flex:1;"><label>Preço Criança</label><input type="number" step="0.01"
+              id="s_preco_cr" required></div>
+          <div class="form-group" style="flex:1;"><label>Preço Bebê</label><input type="number" step="0.01"
+              id="s_preco_bb" required></div>
+          <div class="form-group" style="flex:1;">
+            <label>Moeda</label>
+            <select id="s_moeda">
+              <option value="$">ARS ($)</option>
+              <option value="U$D">USD (U$D)</option>
+              <option value="R$">BRL (R$)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px;">
+          <div class="form-group" style="flex:1;"><label>Custo Base</label><input type="number" step="0.01" id="s_custo"
+              required></div>
+          <div class="form-group" style="flex:1;"><label>Custo Menor</label><input type="number" step="0.01"
+              id="s_custo_m"></div>
+          <div class="form-group" style="flex:1;"><label>Fornecedor</label><input type="text" id="s_forn"></div>
+        </div>
+
+        <div style="display:flex; gap:10px;">
+          <div class="form-group" style="flex:1;"><label>Responsável</label><input type="text" id="s_resp"></div>
+          <div class="form-group" style="flex:1;"><label>Telefone</label><input type="text" id="s_tel"></div>
+          <div class="form-group" style="flex:1;">
+            <label>Ativo</label>
+            <select id="s_ativo">
+              <option value="SI">SI</option>
+              <option value="NO">NO</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-salvar" id="btnSalvarModal">Salvar Serviço</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    var _user = null;
+    var _dadosServicos = [];
+
+    function inicializar() {
+      var u = JSON.parse(localStorage.getItem("user") || "null");
+      if (!u) { abrir('login'); return; }
+      _user = u;
+
+      document.getElementById("userDisplay").innerHTML = "👤 " + u.nome + " (" + u.funcao + ")";
+
+      var f = (u.funcao || "").toUpperCase();
+      if (f === "ADMIN" || f === "GERENTE" || f === "CEO") {
+        document.getElementById("btnNovoServico").style.display = "block";
+      }
+
+      carregar();
+    }
+
+    function carregar() {
+      document.getElementById("listaServicos").innerHTML = '<tr><td colspan="11" style="padding: 40px; color: #888;">⌛ Atualizando dados...</td></tr>';
+
+      api('getServicos', [])
+        .then(function (dados) {
+          _dadosServicos = dados;
+          var html = "";
+
+          if (!dados || dados.length === 0) {
+            document.getElementById("listaServicos").innerHTML = '<tr><td colspan="11">Nenhum serviço cadastrado.</td></tr>';
+            return;
+          }
+
+          dados.forEach(function (s, index) {
+            var desc = (s.descricao || "").length > 40 ? s.descricao.substring(0, 40) + "..." : (s.descricao || "—");
+            var status = (s.ativo || "SI").toUpperCase();
+            var badge = status === "SI" ? "badge-si" : "badge-no";
+
+            html += "<tr>" +
+              "<td>" + (s.id || index + 1) + "</td>" +
+              "<td style='text-align:left; font-weight:bold;'>" + (s.nome || "S/N") + "</td>" +
+              "<td>" + (s.categoria || "—") + "</td>" +
+              "<td>" + fN(s.precoAdulto) + " / " + fN(s.precoCrianca) + " / " + fN(s.precoBebe) + "</td>" +
+              "<td><b>" + (s.moeda || "$") + "</b></td>" +
+              "<td>" + fN(s.custo) + " / " + fN(s.custoMenor) + "</td>" +
+              "<td>" + (s.fornecedor || "—") + "</td>" +
+              "<td>" + (s.responsavel || "—") + "</td>" +
+              "<td><span class='badge " + badge + "'>" + status + "</span></td>" +
+              "<td style='text-align:left; font-size:11px;' title='" + (s.descricao || "") + "'>" + desc + "</td>" +
+              "<td>" +
+              "<div class='actions-btns'>" +
+              "<button class='btn-edit' onclick='abrirEdicao(" + index + ")' title='Editar'><i class='fa-solid fa-pen-to-square'></i> ✎</button>" +
+              "<button class='btn-del' onclick='excluirServico(" + (s.id) + ")' title='Excluir'><i class='fa-solid fa-trash'></i> ✖</button>" +
+              "</div>" +
+              "</td>" +
+              "</tr>";
+          });
+          document.getElementById("listaServicos").innerHTML = html;
+        })
+        .withFailureHandler(function (err) {
+          document.getElementById("listaServicos").innerHTML = '<tr><td colspan="11" style="color:red; padding:20px;">❌ Erro ao carregar: ' + err.message + '</td></tr>';
+        })
+        .getServicos();
+    }
+
+    function fN(val) {
+      if (val === undefined || val === null || val === "") return "0";
+      // Remove símbolos de moeda se vierem da planilha como string
+      var n = String(val).replace(/[^\d.,-]/g, "").replace(",", ".");
+      return parseFloat(n || 0).toLocaleString("es-AR", { minimumFractionDigits: 1 });
+    }
+
+    // MODAL LOGIC
+    document.getElementById("btnNovoServico").onclick = function () {
+      document.getElementById("modalTitle").textContent = "Cadastrar Novo Serviço";
+      document.getElementById("formServico").reset();
+      document.getElementById("s_id").value = "";
+      document.getElementById("modalServico").style.display = "block";
+    }
+
+    function fecharModal() { document.getElementById("modalServico").style.display = "none"; }
+
+    function abrirEdicao(index) {
+      var s = _dadosServicos[index];
+      document.getElementById("modalTitle").textContent = "Editar Serviço #" + s.id;
+      document.getElementById("s_id").value = s.id;
+      document.getElementById("s_nome").value = s.nome || "";
+      document.getElementById("s_categoria").value = s.categoria || "";
+      document.getElementById("s_descricao").value = s.descricao || "";
+      document.getElementById("s_preco_ad").value = s.precoAdulto || 0;
+      document.getElementById("s_preco_cr").value = s.precoCrianca || 0;
+      document.getElementById("s_preco_bb").value = s.precoBebe || 0;
+      document.getElementById("s_moeda").value = s.moeda || "$";
+      document.getElementById("s_custo").value = s.custo || 0;
+      document.getElementById("s_custo_m").value = s.custoMenor || 0;
+      document.getElementById("s_forn").value = s.fornecedor || "";
+      document.getElementById("s_resp").value = s.responsavel || "";
+      document.getElementById("s_tel").value = s.telefone || "";
+      document.getElementById("s_ativo").value = (s.ativo || "SI").toUpperCase();
+
+      document.getElementById("modalServico").style.display = "block";
+    }
+
+    function salvarServico() {
+      var id = document.getElementById("s_id").value;
+      var btn = document.getElementById("btnSalvarModal");
+      btn.innerHTML = "Processando...";
+      btn.disabled = true;
+
+      var dados = {
+        nome: document.getElementById("s_nome").value,
+        categoria: document.getElementById("s_categoria").value,
+        descricao: document.getElementById("s_descricao").value,
+        precoAdulto: document.getElementById("s_preco_ad").value,
+        precoCrianca: document.getElementById("s_preco_cr").value,
+        precoBebe: document.getElementById("s_preco_bb").value,
+        moeda: document.getElementById("s_moeda").value,
+        custo: document.getElementById("s_custo").value,
+        custoMenor: document.getElementById("s_custo_m").value,
+        fornecedor: document.getElementById("s_forn").value,
+        responsavel: document.getElementById("s_resp").value,
+        telefone: document.getElementById("s_tel").value,
+        ativo: document.getElementById("s_ativo").value
+      };
+
+      var funcaoBackend = id ? "editarServico" : "guardarNovoServico";
+      var args = id ? [id, dados, _user] : [dados, _user];
+
+      api(id ? 'editarServico' : 'guardarNovoServico', id ? [id, d, _user] : [d, _user])
+        .then(function (res) {
+          alert(id ? 'Serviço atualizado!' : 'Serviço cadastrado!');
+          fecharModal();
+          carregar();
+          btn.innerHTML = 'Salvar Serviço';
+          btn.disabled = false;
+        })
+        .catch(function (err) {
+          alert('Erro: ' + err.message);
+          btn.innerHTML = "Salvar Serviço";
+          btn.disabled = false;
+        })[funcaoBackend].apply(null, args);
+    }
+
+    function excluirServico(id) {
+      if (!confirm("Tem certeza que deseja excluir permanentemente o serviço #" + id + "?")) return;
+
+      api('apagarServico', [id, _user])
+        .then(function () { alert('Serviço excluído!'); carregar(); })
+        .catch(function (err) { alert('Erro ao excluir: ' + err.message); });
+    }
+
+    // Start
+    inicializar();
+  </script>
+
+</body>
+
+</html>
