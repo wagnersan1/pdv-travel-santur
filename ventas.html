@@ -280,7 +280,7 @@
                     }
 
                     funcionarios.forEach(function (f) {
-                        var funcaoUpper = String(f.funcao).toUpperCase();
+                        var funcaoUpper = String(f.funcao).toUpperCase().replace("ESTERNO", "EXTERNO");
                         var ativoUpper = String(f.ativo).toUpperCase();
 
                         if (ativoUpper === "SI") {
@@ -299,8 +299,8 @@
                                 selectFunc.appendChild(option);
                             }
 
-                            // Filtra Closers (Admin, Gerente, Coordenador/Promotor, Vendedor, SEO)
-                            if (funcaoUpper === "ADMIN" || funcaoUpper === "GERENTE" || funcaoUpper === "PROMOTOR" || funcaoUpper === "VENDEDOR" || funcaoUpper === "SEO") {
+                            // Filtra Closers (Admin, Gerente, Coordenador/Promotor, Promotor Externo, Vendedor, SEO)
+                            if (funcaoUpper === "ADMIN" || funcaoUpper === "GERENTE" || funcaoUpper === "PROMOTOR" || funcaoUpper === "PROMOTOR EXTERNO" || funcaoUpper === "VENDEDOR" || funcaoUpper === "SEO") {
                                 var optCloser = document.createElement("option");
                                 optCloser.value = f.nome;
                                 optCloser.text = f.nome + " (" + funcaoUpper + ")";
@@ -436,6 +436,7 @@
 
         function buscarServico() {
             clearTimeout(debounceBuscaServico);
+            flagServicoAvulso = false; // digitar de novo invalida o "modo avulso" até escolher explicitamente
 
             debounceBuscaServico = setTimeout(function () {
                 var texto = document.getElementById("servicio_buscar").value;
@@ -482,7 +483,7 @@
             var item = e.target.closest("[data-nome]");
             if (item) {
                 selecionarServico(item.getAttribute("data-nome"), item.getAttribute("data-ad"),
-                    item.getAttribute("data-cr"), item.getAttribute("data-bb"), item.getAttribute("data-custo"));
+                    item.getAttribute("data-cr"), item.getAttribute("data-bb"), item.getAttribute("data-custo"), false);
             }
         });
 
@@ -520,8 +521,11 @@
 
             var salvarCatalogo = isGestao && document.getElementById("sa_salvar_catalogo").checked;
 
-            function aplicarNoFormulario() {
-                selecionarServico(nome, valor, valor, valor, custo);
+            function aplicarNoFormulario(ficouNoCatalogo) {
+                // Se realmente ficou salvo no catálogo agora, não precisa mais do "modo avulso"
+                // (a venda vai validar contra o catálogo normalmente). Senão, marca avulso=true
+                // para o backend confiar no preço digitado aqui só para este item.
+                selecionarServico(nome, valor, valor, valor, custo, !ficouNoCatalogo);
                 fecharPainelServicoAvulso();
             }
 
@@ -536,25 +540,31 @@
                     .then(function () {
                         btn.disabled = false;
                         btn.innerHTML = "Usar neste item";
-                        aplicarNoFormulario();
+                        aplicarNoFormulario(true);
                     })
                     .catch(function (err) {
                         alert("Não foi possível salvar no catálogo (o item será usado só nesta venda): " + err.message);
                         btn.disabled = false;
                         btn.innerHTML = "Usar neste item";
-                        aplicarNoFormulario();
+                        aplicarNoFormulario(false);
                     });
             } else {
-                aplicarNoFormulario();
+                aplicarNoFormulario(false);
             }
         }
 
-        function selecionarServico(nome, precoAd, precoCr, precoBb, custo) {
+        // flagServicoAvulso: true quando o item atualmente nos campos veio do
+        // painel "serviço avulso" e não existe (ou não foi confirmado) no catálogo
+        // de SERVICOS — o backend precisa saber disso para não rejeitar a venda.
+        var flagServicoAvulso = false;
+
+        function selecionarServico(nome, precoAd, precoCr, precoBb, custo, avulso) {
             document.getElementById("servicio_buscar").value = nome;
             document.getElementById("valor_unitario").value = typeof precoAd === 'undefined' || precoAd === 'undefined' ? 0 : precoAd;
             document.getElementById("valor_crianca").value = typeof precoCr === 'undefined' || precoCr === 'undefined' ? 0 : precoCr;
             document.getElementById("valor_bebe").value = typeof precoBb === 'undefined' || precoBb === 'undefined' ? 0 : precoBb;
             document.getElementById("custo_unitario").value = typeof custo === 'undefined' || custo === 'undefined' ? 0 : custo;
+            flagServicoAvulso = !!avulso;
 
             document.getElementById("lista_servicos").innerHTML = "";
             document.getElementById("lista_servicos").style.display = "none";
@@ -605,7 +615,8 @@
                 valor_ad: valor_ad,
                 valor_cr: valor_cr,
                 valor_bb: valor_bb,
-                custo_unitario: custo_unit
+                custo_unitario: custo_unit,
+                avulso: flagServicoAvulso
             });
 
             // Limpeza rápida dos <inputs> para permitir que o agente adicione um novo item
@@ -617,6 +628,7 @@
             document.getElementById("valor_crianca").value = "";
             document.getElementById("valor_bebe").value = "";
             document.getElementById("custo_unitario").value = "";
+            flagServicoAvulso = false;
 
             renderizarCarrinho();
             calcular(); // Refaz o total da tela
@@ -638,6 +650,7 @@
             document.getElementById("valor_crianca").value = item.valor_cr;
             document.getElementById("valor_bebe").value = item.valor_bb;
             document.getElementById("custo_unitario").value = item.custo_unitario;
+            flagServicoAvulso = !!item.avulso;
 
             // Remove o item do carrinho para evitar duplicação (agora o usuário salva novamente)
             carrinho.splice(index, 1);
