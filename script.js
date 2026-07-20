@@ -4,7 +4,28 @@
 // =======================================================================================
 
 var WORKER_URL = 'https://pdv-travel-santur.wagnerbarrossantana.workers.dev';
+var CATALOGO_WORKER_URL = 'https://catalogo-travel-santur.wagnerbarrossantana.workers.dev';
 var BASE_URL = window.location.origin + '/';
+
+/**
+ * Busca os produtos publicados no catálogo (catalogo.travelsantur.com).
+ * É um sistema separado (planilha e Worker próprios) — aqui só lemos os
+ * itens com status "PUBLISHED" para exibição, sem misturar com a aba
+ * SERVICOS do PDV (que tem preço por faixa etária, usado nas vendas).
+ */
+function getCatalogo() {
+    return fetch(CATALOGO_WORKER_URL + '/items').then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+    }).then(function (lista) {
+        var publicados = lista.filter(function (i) { return i.status === 'PUBLISHED'; });
+        return Promise.all(publicados.map(function (i) {
+            return fetch(CATALOGO_WORKER_URL + '/items/' + encodeURIComponent(i.destination_id))
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .catch(function () { return null; });
+        })).then(function (detalhes) { return detalhes.filter(Boolean); });
+    });
+}
 
 function api(fn, args) {
     var route = '/api/' + fn.replace(/([A-Z])/g, function(m) { return '-' + m.toLowerCase(); });
@@ -91,13 +112,17 @@ function getPermisos(funcao) {
     var TUDO = ['index', 'ventas', 'clientes', 'caja', 'fatura', 'servicos', 'fornecedores', 'funcionario', 'dashboard', 'dashboardEmpresa', 'listaVentas', 'painel'];
     var permisos = {
         ADMIN:    { paginas: TUDO, acciones: ['crear', 'editar', 'eliminar', 'ver'] },
-        CEO:      { paginas: TUDO, acciones: ['crear', 'editar', 'eliminar', 'ver'] },
+        SEO:      { paginas: TUDO, acciones: ['crear', 'editar', 'eliminar', 'ver'] },
         GERENTE:  { paginas: ['index', 'ventas', 'clientes', 'caja', 'fatura', 'servicos', 'fornecedores', 'dashboard', 'dashboardEmpresa', 'listaVentas', 'painel'], acciones: ['crear', 'editar', 'ver'] },
-        CO:       { paginas: ['index', 'ventas', 'clientes', 'fatura', 'listaVentas'], acciones: ['crear', 'ver'] },
+        PROMOTOR: { paginas: ['index', 'ventas', 'clientes', 'fatura', 'listaVentas'], acciones: ['crear', 'ver'] },
         VENDEDOR: { paginas: ['index', 'ventas', 'clientes', 'fatura', 'listaVentas'], acciones: ['crear', 'ver'] },
-        CAJA:     { paginas: ['index', 'caja'], acciones: ['crear', 'ver'] }
+        CAJA:     { paginas: ['index', 'caja'], acciones: ['crear', 'ver'] },
+        'PROMOTOR EXTERNO': { paginas: ['index', 'ventas', 'clientes', 'listaVentas'], acciones: ['ver'] }
+
     };
-    return permisos[(funcao || '').toUpperCase()] || { paginas: [], acciones: [] };
+    // Aceita "Esterno" e "Externo" como o mesmo papel (grafias variam na planilha).
+    var chave = (funcao || '').toUpperCase().replace('ESTERNO', 'EXTERNO');
+    return permisos[chave] || { paginas: [], acciones: [] };
 }
 
 function logout() {

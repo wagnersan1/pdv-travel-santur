@@ -179,6 +179,66 @@
       background: #fadbd8;
       color: #e74c3c;
     }
+
+    .catalogo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .catalogo-card {
+      background: white;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .catalogo-card img {
+      width: 100%;
+      height: 130px;
+      object-fit: cover;
+      background: #eee;
+    }
+
+    .catalogo-card .info {
+      padding: 12px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .catalogo-card h4 {
+      margin: 0;
+      font-size: 14px;
+      color: #2c3e50;
+    }
+
+    .catalogo-card .preco {
+      font-weight: bold;
+      color: #27ae60;
+      font-size: 15px;
+    }
+
+    .catalogo-card .categoria {
+      font-size: 11px;
+      color: #7f8c8d;
+      text-transform: uppercase;
+    }
+
+    .catalogo-card a.btn-whats {
+      display: block;
+      text-align: center;
+      background: #25d366;
+      color: white;
+      text-decoration: none;
+      padding: 8px;
+      font-size: 12px;
+      font-weight: bold;
+      border-radius: 0 0 10px 10px;
+    }
   </style>
 
   <div class="container">
@@ -213,6 +273,21 @@
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- =========================================================
+         CATÁLOGO (catalogo.travelsantur.com)
+         Sistema separado (planilha e Worker próprios), mostrado aqui
+         só para consulta — vitrine de produtos publicados. Não tem
+         edição por aqui (a gestão é no próprio site do catálogo) e
+         não é usado no fluxo de venda (preço por faixa etária vem
+         da aba SERVICOS acima).
+         ========================================================= -->
+    <div style="margin-top: 30px; margin-bottom: 15px;">
+      <h3 style="margin:0; color: #2c3e50;">🌐 Catálogo Travel Santur (consulta)</h3>
+    </div>
+    <div id="catalogoGrid" class="catalogo-grid">
+      <p style="color:#888;">⌛ Carregando catálogo...</p>
     </div>
   </div>
 
@@ -294,11 +369,42 @@
       document.getElementById("userDisplay").innerHTML = "👤 " + escapeHtml(u.nome) + " (" + escapeHtml(u.funcao) + ")";
 
       var f = (u.funcao || "").toUpperCase();
-      if (f === "ADMIN" || f === "GERENTE" || f === "CEO") {
+      if (f === "ADMIN" || f === "GERENTE" || f === "SEO") {
         document.getElementById("btnNovoServico").style.display = "block";
       }
 
       carregar();
+      carregarCatalogo();
+    }
+
+    function carregarCatalogo() {
+      var grid = document.getElementById("catalogoGrid");
+      getCatalogo()
+        .then(function (itens) {
+          if (!itens || itens.length === 0) {
+            grid.innerHTML = '<p style="color:#888;">Nenhum item publicado no catálogo ainda.</p>';
+            return;
+          }
+          var html = "";
+          itens.forEach(function (it) {
+            var precoTxt = it.price_value ? (Number(it.price_value).toFixed(2) + " " + escapeHtml(it.price_currency || "")) : "—";
+            var img = it.image ? escapeHtml(it.image) : "";
+            html += "<div class='catalogo-card'>" +
+              (img ? "<img src='" + img + "' alt='' loading='lazy' onerror=\"this.style.display='none'\">" : "") +
+              "<div class='info'>" +
+              "<span class='categoria'>" + escapeHtml(it.category || "—") + "</span>" +
+              "<h4>" + escapeHtml(it.name) + "</h4>" +
+              "<span class='preco'>" + precoTxt + "</span>" +
+              "<span style='font-size:11px;color:#999;'>" + escapeHtml(it.address_city || "") + "</span>" +
+              "</div>" +
+              (it.url ? "<a class='btn-whats' href='" + escapeHtml(it.url) + "' target='_blank' rel='noopener'>📲 Contato</a>" : "") +
+              "</div>";
+          });
+          grid.innerHTML = html;
+        })
+        .catch(function (err) {
+          grid.innerHTML = '<p style="color:#e74c3c;">❌ Catálogo indisponível no momento: ' + escapeHtml(err.message) + '</p>';
+        });
     }
 
     function carregar() {

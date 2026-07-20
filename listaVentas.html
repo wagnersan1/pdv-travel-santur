@@ -2,8 +2,8 @@
     =======================================================================================
     ARQUIVO DO SISTEMA: listaVentas.html
     DESCRIÇÃO: Relatório Completo de Vendas — com todos os campos, filtro por período
-    e modo "Meu Desempenho" para vendedores (VENDEDOR/CO veem apenas suas próprias vendas).
-    ADMIN / GERENTE / CEO visualizam toda a base.
+    e modo "Meu Desempenho" para vendedores (VENDEDOR/PROMOTOR veem apenas suas próprias vendas).
+    ADMIN / GERENTE / SEO visualizam toda a base.
     =======================================================================================
 -->
 <!DOCTYPE html>
@@ -198,7 +198,7 @@
             </button>
         </div>
 
-        <!-- Banner de Desempenho (apenas para VENDEDOR/CO) -->
+        <!-- Banner de Desempenho (apenas para VENDEDOR/PROMOTOR) -->
         <div class="perf-banner" id="perfBanner">
             <h3>📈 Meu Desempenho de Vendas</h3>
             <p id="perfSubtitle">Visualizando apenas as suas vendas registradas no sistema.</p>
@@ -327,14 +327,14 @@
 
             _user = u;
             var funcao = (u.funcao || "").toUpperCase();
-            _isVendedor = (funcao === "VENDEDOR" || funcao === "CO");
+            _isVendedor = (funcao === "VENDEDOR" || funcao === "PROMOTOR");
 
             // Exibir usuário logado no header
             document.getElementById("userDisplay").innerHTML =
                 "👤 " + u.nome + " (" + u.funcao + ")";
 
             // Verificar permissão
-            var permitidos = ["ADMIN", "GERENTE", "CEO", "VENDEDOR", "CO"];
+            var permitidos = ["ADMIN", "GERENTE", "SEO", "VENDEDOR", "PROMOTOR"];
             if (permitidos.indexOf(funcao) === -1) {
                 document.querySelector('.container').innerHTML =
                     '<div style="text-align:center;padding:70px 20px;">' +
@@ -346,7 +346,7 @@
                 return;
             }
 
-            // VENDEDOR/CO: mostrar banner e KPI de comissão
+            // VENDEDOR/PROMOTOR: mostrar banner e KPI de comissão
             if (_isVendedor) {
                 document.getElementById("perfBanner").style.display = "block";
                 document.getElementById("perfSubtitle").textContent =

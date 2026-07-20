@@ -200,7 +200,7 @@
         window.addEventListener("DOMContentLoaded", function () {
             var userLocal = protegerPagina('ventas');
             if (!userLocal) return;
-            if (userLocal.funcao === "ADMIN" || userLocal.funcao === "GERENTE" || userLocal.funcao === "CO") {
+            if (userLocal.funcao === "ADMIN" || userLocal.funcao === "GERENTE" || userLocal.funcao === "PROMOTOR") {
                 document.getElementById("area_admin").style.display = "block";
             }
 
@@ -235,7 +235,7 @@
                             }
 
                             // Filtra Closers (Admin, Gerente, Coordenador)
-                            if (funcaoUpper === "ADMIN" || funcaoUpper === "GERENTE" || funcaoUpper === "CO") {
+                            if (funcaoUpper === "ADMIN" || funcaoUpper === "GERENTE" || funcaoUpper === "PROMOTOR") {
                                 var optCloser = document.createElement("option");
                                 optCloser.value = f.nome;
                                 optCloser.text = f.nome + " (" + funcaoUpper + ")";

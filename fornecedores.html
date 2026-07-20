@@ -142,7 +142,7 @@
                         dados.forEach(function (f) {
                             var funcs = "";
                             var role = usuarioLocal && usuarioLocal.funcao ? usuarioLocal.funcao.toUpperCase() : "";
-                            if (role === "ADMIN" || role === "GERENTE" || role === "CEO") {
+                            if (role === "ADMIN" || role === "GERENTE" || role === "SEO") {
                                 funcs = "<button class='btn-edit' data-action='editar' data-id='" + escapeHtml(f.id) + "'>📝</button>" +
                                         "<button class='btn-delete' data-action='apagar' data-id='" + escapeHtml(f.id) + "'>🗑️</button>";
                             } else {
@@ -260,7 +260,7 @@
         usuarioLocal = protegerPagina('fornecedores');
         if (usuarioLocal) {
             var func = usuarioLocal.funcao ? usuarioLocal.funcao.toUpperCase() : "";
-            if (func === "ADMIN" || func === "GERENTE" || func === "CEO") {
+            if (func === "ADMIN" || func === "GERENTE" || func === "SEO") {
                 document.getElementById("btnNovoFornecedor").style.display = "block";
             }
             carregarFornecedores();
