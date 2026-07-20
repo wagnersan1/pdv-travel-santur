@@ -14,7 +14,7 @@
 
     <link rel="stylesheet" href="style.css">
 
-    <script src="script.js?v=3"></script>
+    <script src="script.js?v=4"></script>
 
     <style>
         .form {
@@ -118,11 +118,12 @@
             </select>
 
             <fieldset class="permissoes-box">
-                <legend>Permissões extras de visualização (além das já incluídas pela função)</legend>
+                <legend>Permissões de visualização por página</legend>
                 <p style="margin: 0 0 8px; font-size: 13px; color: #777;">
-                    Marque para permitir que este funcionário <strong>visualize</strong> a página, mesmo que a
-                    função dele normalmente não dê acesso. Ações de gestão (criar/editar/apagar) continuam
-                    restritas a Admin, Gerente e SEO.
+                    Só Admin e SEO têm acesso total fixo. Todo o resto (inclusive Gerente) começa vendo
+                    apenas o próprio painel (faturamento e desempenho) e só enxerga as demais páginas se
+                    você marcar aqui. Ações de gestão (criar/editar/apagar) continuam restritas a
+                    Admin, Gerente e SEO.
                 </p>
                 <div class="permissoes-grid" id="permissoesGrid"></div>
             </fieldset>
@@ -167,21 +168,23 @@
         }
 
         /**
-         * Desenha os checkboxes de permissões extras. Páginas já incluídas pela
-         * função escolhida aparecem marcadas e bloqueadas (não fazem parte do
-         * PERMISION salvo); as demais podem ser marcadas manualmente pelo
-         * Admin/Gerente/SEO para liberar acesso extra a este funcionário.
+         * Desenha os checkboxes de permissões. ADMIN e SEO têm acesso total fixo
+         * (checkboxes travados, marcados). Para todo o resto, "index" (o painel
+         * pessoal do próprio funcionário) fica sempre marcado e travado; todas as
+         * outras páginas ficam livres para o Admin/Gerente/SEO marcar ou desmarcar.
          */
         function renderPermissoesGrid() {
-            var permisosFuncao = getPermisos(funcao.value);
+            var chave = String(funcao.value || '').toUpperCase().replace('ESTERNO', 'EXTERNO');
+            var acessoFixo = (chave === 'ADMIN' || chave === 'SEO');
             var grid = document.getElementById("permissoesGrid");
             grid.innerHTML = PAGINAS_SISTEMA.map(function (p) {
-                var incluida = permisosFuncao.paginas.indexOf(p.key) !== -1;
-                var marcada = incluida || permissoesExtraAtuais.indexOf(p.key) !== -1;
-                return '<label class="' + (incluida ? 'bloqueada' : '') + '">' +
+                var travada = acessoFixo || p.key === 'index';
+                var marcada = travada || permissoesExtraAtuais.indexOf(p.key) !== -1;
+                var sufixo = acessoFixo ? ' (acesso total da função)' : (p.key === 'index' ? ' (sempre disponível)' : '');
+                return '<label class="' + (travada ? 'bloqueada' : '') + '">' +
                     '<input type="checkbox" value="' + p.key + '"' +
-                    (marcada ? ' checked' : '') + (incluida ? ' disabled' : '') + '>' +
-                    (incluida ? escapeHtml(p.label) + ' (já incluída na função)' : 'Visualizar: ' + escapeHtml(p.label)) +
+                    (marcada ? ' checked' : '') + (travada ? ' disabled' : '') + '>' +
+                    escapeHtml(p.label) + sufixo +
                     '</label>';
             }).join('');
         }

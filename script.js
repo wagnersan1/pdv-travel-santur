@@ -133,35 +133,34 @@ var PAGINAS_SISTEMA = [
 var FUNCOES_SISTEMA = ['ADMIN', 'SEO', 'GERENTE', 'PROMOTOR', 'PROMOTOR EXTERNO', 'VENDEDOR', 'CAJA'];
 
 /**
- * Permissões por papel (padrão do sistema) mescladas com permissões extras
- * concedidas individualmente a um funcionário (ex.: um VENDEDOR que também
- * pode acessar "caja"). `extra` vem de user.permissoes (gravado na aba
- * FUNCIONARIOS, coluna PERMISION, e devolvido pelo login/getFuncionarios).
+ * ADMIN e SEO têm acesso total fixo (não editável). Todo o resto — inclusive
+ * GERENTE — começa só com "index" (o próprio dashboard: seu faturamento e
+ * desempenho) e só ganha as demais páginas se um Admin/Gerente/SEO marcar
+ * explicitamente em Funcionarios > Permissões extras (`extra`, vindo de
+ * user.permissoes, gravado na aba FUNCIONARIOS/coluna PERMISION).
  */
 function getPermisos(funcao, extra) {
     var TUDO = PAGINAS_SISTEMA.map(function (p) { return p.key; });
-    var permisos = {
-        ADMIN:    { paginas: TUDO, acciones: ['crear', 'editar', 'eliminar', 'ver'] },
-        SEO:      { paginas: TUDO, acciones: ['crear', 'editar', 'eliminar', 'ver'] },
-        GERENTE:  { paginas: ['index', 'ventas', 'clientes', 'caja', 'fatura', 'servicos', 'fornecedores', 'funcionario', 'dashboard', 'dashboardEmpresa', 'listaVentas', 'painel'], acciones: ['crear', 'editar', 'ver'] },
-        PROMOTOR: { paginas: ['index', 'ventas', 'clientes', 'fatura', 'listaVentas'], acciones: ['crear', 'ver'] },
-        VENDEDOR: { paginas: ['index', 'ventas', 'clientes', 'fatura', 'listaVentas'], acciones: ['crear', 'ver'] },
-        CAJA:     { paginas: ['index', 'caja'], acciones: ['crear', 'ver'] },
-        'PROMOTOR EXTERNO': { paginas: ['index', 'ventas', 'clientes', 'listaVentas'], acciones: ['ver'] }
+    var chave = (funcao || '').toUpperCase().replace('ESTERNO', 'EXTERNO'); // aceita "Esterno"/"Externo"
 
-    };
-    // Aceita "Esterno" e "Externo" como o mesmo papel (grafias variam na planilha).
-    var chave = (funcao || '').toUpperCase().replace('ESTERNO', 'EXTERNO');
-    var base = permisos[chave] || { paginas: [], acciones: [] };
-
-    if (extra && extra.length) {
-        var paginas = base.paginas.slice();
-        extra.forEach(function (p) {
-            if (paginas.indexOf(p) === -1) paginas.push(p);
-        });
-        return { paginas: paginas, acciones: base.acciones };
+    if (chave === 'ADMIN' || chave === 'SEO') {
+        return { paginas: TUDO, acciones: ['crear', 'editar', 'eliminar', 'ver'] };
     }
-    return base;
+
+    var accionesPorFuncao = {
+        GERENTE: ['crear', 'editar', 'ver'],
+        PROMOTOR: ['crear', 'ver'],
+        VENDEDOR: ['crear', 'ver'],
+        CAJA: ['crear', 'ver'],
+        'PROMOTOR EXTERNO': ['ver']
+    };
+    var acciones = accionesPorFuncao[chave] || ['ver'];
+
+    var paginas = ['index'];
+    (extra || []).forEach(function (p) {
+        if (paginas.indexOf(p) === -1) paginas.push(p);
+    });
+    return { paginas: paginas, acciones: acciones };
 }
 
 function logout() {
