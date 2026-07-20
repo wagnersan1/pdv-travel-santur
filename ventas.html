@@ -77,7 +77,7 @@
             <option value="">Carregando funcionários...</option>
         </select>
 
-        <label for="closer">Clouse (Admin / Gerente / Coordenador)</label>
+        <label for="closer">Closer (Admin / Gerente / Coordenador / Vendedor)</label>
         <select id="closer" title="Selecione o responsável pelo fechamento">
             <option value="">Carregando closers...</option>
         </select>
@@ -93,10 +93,54 @@
         <div id="lista_clientes" class="autocomplete-list">
         </div>
 
+        <!-- Painel de cadastro rápido, aparece quando a busca não acha o cliente -->
+        <div id="painel_novo_cliente" style="display:none; background:#f7f9fa; border:1px solid #e0e4e7; border-radius:8px; padding:12px; margin-top:8px;">
+            <p style="margin:0 0 8px; font-weight:bold; color:#2980b9;">➕ Cadastrar novo cliente</p>
+            <input id="nc_nome" placeholder="Nome completo">
+            <input id="nc_nacionalidad" placeholder="Nacionalidade">
+            <select id="nc_tipo_doc" title="Tipo de documento">
+                <option value="RG">RG</option>
+                <option value="CPF">CPF</option>
+                <option value="Passaporte">Passaporte</option>
+                <option value="DNI">DNI</option>
+                <option value="Outro">Outro</option>
+            </select>
+            <input id="nc_documento" placeholder="Nº do documento">
+            <input id="nc_telefone" placeholder="Telefone / WhatsApp">
+            <input id="nc_email" type="email" placeholder="Email">
+            <input id="nc_hotel" placeholder="Nome do hotel">
+            <input id="nc_quarto" placeholder="Nº do quarto">
+            <input id="nc_enderezo_hotel" placeholder="Endereço do hotel">
+            <input id="nc_obs" placeholder="Observações">
+            <div style="display:flex; gap:8px; margin-top:8px;">
+                <button type="button" id="btn_nc_salvar" onclick="cadastrarClienteRapido()" style="background:#27ae60; color:white; margin:0;">Salvar Cliente</button>
+                <button type="button" onclick="fecharPainelNovoCliente()" style="background:#95a5a6; color:white; margin:0;">Cancelar</button>
+            </div>
+        </div>
+
         <label for="servicio_buscar">Servicio</label>
         <input type="text" id="servicio_buscar" placeholder="Digite nome do serviço" title="Digite nome do serviço"
             onkeyup="buscarServico()">
         <div id="lista_servicos" class="autocomplete-list"></div>
+
+        <!-- Painel de serviço avulso, aparece quando a busca não acha o serviço no catálogo -->
+        <div id="painel_servico_avulso" style="display:none; background:#f7f9fa; border:1px solid #e0e4e7; border-radius:8px; padding:12px; margin-top:8px;">
+            <p style="margin:0 0 8px; font-weight:bold; color:#2980b9;">➕ Serviço avulso (não cadastrado no catálogo)</p>
+            <p style="margin:0 0 8px; font-size:13px; color:#777;">
+                Ex.: venda de chip de celular, câmbio de dinheiro... Use para itens pontuais que não têm ficha em Serviços.
+            </p>
+            <input id="sa_nome" placeholder="Nome do serviço/item">
+            <input id="sa_valor" type="number" placeholder="Valor unitário (adulto)">
+            <input id="sa_custo" type="number" placeholder="Custo unitário (opcional)" value="0">
+            <label id="sa_salvar_wrap" style="display:none; font-weight:normal; margin-top:8px;">
+                <input type="checkbox" id="sa_salvar_catalogo" style="width:auto; display:inline-block; margin-right:6px;">
+                Salvar também no catálogo de Serviços (fica disponível para futuras vendas)
+            </label>
+            <div style="display:flex; gap:8px; margin-top:8px;">
+                <button type="button" id="btn_sa_usar" onclick="usarServicoAvulso()" style="background:#27ae60; color:white; margin:0;">Usar neste item</button>
+                <button type="button" onclick="fecharPainelServicoAvulso()" style="background:#95a5a6; color:white; margin:0;">Cancelar</button>
+            </div>
+        </div>
 
         <label for="adultos">Adultos</label>
         <input type="number" id="adultos" value="0" title="Quantidade de adultos">
@@ -197,10 +241,16 @@
         // Lee tu carnet (localStorage). Si no eres Jefe/Gerente, esconde los botones de 
         // descuento especial o de cambiar la tasa del dólar a mano.
         // =======================================================================================
+        var isGestao = false; // preenchido no DOMContentLoaded; usado também no cadastro de serviço avulso
+
         window.addEventListener("DOMContentLoaded", function () {
             var userLocal = protegerPagina('ventas');
             if (!userLocal) return;
-            if (userLocal.funcao === "ADMIN" || userLocal.funcao === "GERENTE" || userLocal.funcao === "PROMOTOR") {
+
+            var funcaoLocal = String(userLocal.funcao || "").toUpperCase().replace("ESTERNO", "EXTERNO");
+            isGestao = funcaoLocal === "ADMIN" || funcaoLocal === "GERENTE" || funcaoLocal === "SEO";
+
+            if (isGestao || funcaoLocal === "PROMOTOR") {
                 document.getElementById("area_admin").style.display = "block";
             }
 
@@ -210,32 +260,47 @@
                     var selectFunc = document.getElementById("funcionario");
                     var selectCloser = document.getElementById("closer");
 
-                    selectFunc.innerHTML = '<option value="">Selecione um funcionário</option>';
                     selectCloser.innerHTML = '<option value="">Selecione um Closer</option>';
+
+                    if (!isGestao) {
+                        // Vendedor/Promotor/Caja comum: só pode lançar a venda em nome dele mesmo.
+                        var meuFunc = funcionarios.find(function (f) { return f.nome === userLocal.nome; });
+                        var opt = document.createElement("option");
+                        opt.value = userLocal.nome;
+                        var comissaoNum = meuFunc ? String(meuFunc.comissao).replace("%", "") : "0";
+                        opt.setAttribute("data-comision", comissaoNum);
+                        opt.text = userLocal.nome + (meuFunc ? " (" + meuFunc.comissao + (String(meuFunc.comissao).includes('%') ? '' : '%') + ")" : "");
+                        opt.selected = true;
+                        selectFunc.innerHTML = "";
+                        selectFunc.appendChild(opt);
+                        selectFunc.disabled = true;
+                    } else {
+                        selectFunc.innerHTML = '<option value="">Selecione um funcionário</option>';
+                        selectFunc.disabled = false;
+                    }
 
                     funcionarios.forEach(function (f) {
                         var funcaoUpper = String(f.funcao).toUpperCase();
                         var ativoUpper = String(f.ativo).toUpperCase();
 
                         if (ativoUpper === "SI") {
-                            // Filtra vendedores e gerentes ativos
-                            if (funcaoUpper === "VENDEDOR" || funcaoUpper === "GERENTE") {
+                            // Admin/Gerente/SEO podem lançar a venda em nome de qualquer vendedor/gerente ativo.
+                            if (isGestao && (funcaoUpper === "VENDEDOR" || funcaoUpper === "GERENTE")) {
                                 var option = document.createElement("option");
                                 option.value = f.nome;
 
-                                var comissaoNum = String(f.comissao).replace("%", "");
-                                option.setAttribute("data-comision", comissaoNum);
+                                var comissaoNum2 = String(f.comissao).replace("%", "");
+                                option.setAttribute("data-comision", comissaoNum2);
                                 option.text = f.nome + " (" + f.comissao + (String(f.comissao).includes('%') ? '' : '%') + ")";
 
-                                // Seleciona automaticamente se for o usuário logado
                                 if (userLocal && userLocal.nome === f.nome) {
                                     option.selected = true;
                                 }
                                 selectFunc.appendChild(option);
                             }
 
-                            // Filtra Closers (Admin, Gerente, Coordenador)
-                            if (funcaoUpper === "ADMIN" || funcaoUpper === "GERENTE" || funcaoUpper === "PROMOTOR") {
+                            // Filtra Closers (Admin, Gerente, Coordenador/Promotor, Vendedor, SEO)
+                            if (funcaoUpper === "ADMIN" || funcaoUpper === "GERENTE" || funcaoUpper === "PROMOTOR" || funcaoUpper === "VENDEDOR" || funcaoUpper === "SEO") {
                                 var optCloser = document.createElement("option");
                                 optCloser.value = f.nome;
                                 optCloser.text = f.nome + " (" + funcaoUpper + ")";
@@ -273,6 +338,13 @@
     </div>`;
                         });
 
+                        if (clientes.length === 0) {
+                            html += `
+    <div data-novo-cliente="1" style="color:#27ae60; font-weight:bold;">
+        ➕ Cliente não encontrado. Clique aqui para cadastrar "${escapeHtml(texto)}"
+    </div>`;
+                        }
+
                         document.getElementById("lista_clientes").innerHTML = html;
                         document.getElementById("lista_clientes").style.display = "block";
                     })
@@ -284,6 +356,11 @@
 
         // Delegação de evento: evita injetar dados do cliente dentro de atributos onclick.
         document.getElementById("lista_clientes").addEventListener("click", function (e) {
+            var itemNovo = e.target.closest("[data-novo-cliente]");
+            if (itemNovo) {
+                abrirPainelNovoCliente();
+                return;
+            }
             var item = e.target.closest("[data-id]");
             if (item) selecionarCliente(item.getAttribute("data-id"), item.getAttribute("data-nome"));
         });
@@ -297,6 +374,59 @@
             document.getElementById("lista_clientes").innerHTML = "";
             document.getElementById("lista_clientes").style.display = "none";
 
+        }
+
+        // ===============================
+        // CADASTRO RÁPIDO DE CLIENTE (quando a busca não encontra ninguém)
+        // ===============================
+        function abrirPainelNovoCliente() {
+            document.getElementById("lista_clientes").style.display = "none";
+            document.getElementById("nc_nome").value = document.getElementById("cliente_buscar").value;
+            document.getElementById("painel_novo_cliente").style.display = "block";
+        }
+
+        function fecharPainelNovoCliente() {
+            document.getElementById("painel_novo_cliente").style.display = "none";
+            ["nc_nome", "nc_nacionalidad", "nc_documento", "nc_telefone", "nc_email", "nc_hotel", "nc_quarto", "nc_enderezo_hotel", "nc_obs"]
+                .forEach(function (id) { document.getElementById(id).value = ""; });
+        }
+
+        function cadastrarClienteRapido() {
+            var nome = document.getElementById("nc_nome").value.trim();
+            if (!nome) {
+                alert("Digite o nome do cliente.");
+                return;
+            }
+
+            var btn = document.getElementById("btn_nc_salvar");
+            btn.disabled = true;
+            btn.innerHTML = "Salvando...";
+
+            var d = {
+                nome: nome,
+                nacionalidad: document.getElementById("nc_nacionalidad").value,
+                tipo_doc: document.getElementById("nc_tipo_doc").value,
+                documento: document.getElementById("nc_documento").value,
+                telefone: document.getElementById("nc_telefone").value,
+                email: document.getElementById("nc_email").value,
+                enderezo_hotel: document.getElementById("nc_enderezo_hotel").value,
+                hotel: document.getElementById("nc_hotel").value,
+                quarto: document.getElementById("nc_quarto").value,
+                obs: document.getElementById("nc_obs").value
+            };
+
+            api('addCliente', [d])
+                .then(function (res) {
+                    btn.disabled = false;
+                    btn.innerHTML = "Salvar Cliente";
+                    selecionarCliente(res.id, nome);
+                    fecharPainelNovoCliente();
+                })
+                .catch(function (err) {
+                    alert("Erro ao cadastrar cliente: " + err.message);
+                    btn.disabled = false;
+                    btn.innerHTML = "Salvar Cliente";
+                });
         }
 
         // ===============================
@@ -326,6 +456,13 @@
     </div>`;
                         });
 
+                        if (servicos.length === 0) {
+                            html += `
+    <div data-servico-avulso="1" style="color:#27ae60; font-weight:bold;">
+        ➕ Serviço não encontrado. Clique aqui para usar "${escapeHtml(texto)}" como item avulso
+    </div>`;
+                        }
+
                         document.getElementById("lista_servicos").innerHTML = html;
                         document.getElementById("lista_servicos").style.display = "block";
                     })
@@ -337,12 +474,80 @@
 
         // Delegação de evento: evita injetar dados do serviço dentro de atributos onclick.
         document.getElementById("lista_servicos").addEventListener("click", function (e) {
+            var itemAvulso = e.target.closest("[data-servico-avulso]");
+            if (itemAvulso) {
+                abrirPainelServicoAvulso();
+                return;
+            }
             var item = e.target.closest("[data-nome]");
             if (item) {
                 selecionarServico(item.getAttribute("data-nome"), item.getAttribute("data-ad"),
                     item.getAttribute("data-cr"), item.getAttribute("data-bb"), item.getAttribute("data-custo"));
             }
         });
+
+        // ===============================
+        // SERVIÇO AVULSO (item pontual fora do catálogo, ex.: chip de celular, câmbio)
+        // ===============================
+        function abrirPainelServicoAvulso() {
+            document.getElementById("lista_servicos").style.display = "none";
+            document.getElementById("sa_nome").value = document.getElementById("servicio_buscar").value;
+            document.getElementById("sa_valor").value = "";
+            document.getElementById("sa_custo").value = "0";
+            document.getElementById("sa_salvar_catalogo").checked = false;
+            // Só quem pode cadastrar serviço (Admin/Gerente/SEO) vê a opção de gravar no catálogo.
+            document.getElementById("sa_salvar_wrap").style.display = isGestao ? "block" : "none";
+            document.getElementById("painel_servico_avulso").style.display = "block";
+        }
+
+        function fecharPainelServicoAvulso() {
+            document.getElementById("painel_servico_avulso").style.display = "none";
+        }
+
+        function usarServicoAvulso() {
+            var nome = document.getElementById("sa_nome").value.trim();
+            var valor = Number(document.getElementById("sa_valor").value);
+            var custo = Number(document.getElementById("sa_custo").value) || 0;
+
+            if (!nome) {
+                alert("Digite o nome do serviço/item.");
+                return;
+            }
+            if (!valor || valor <= 0) {
+                alert("Digite um valor unitário válido.");
+                return;
+            }
+
+            var salvarCatalogo = isGestao && document.getElementById("sa_salvar_catalogo").checked;
+
+            function aplicarNoFormulario() {
+                selecionarServico(nome, valor, valor, valor, custo);
+                fecharPainelServicoAvulso();
+            }
+
+            if (salvarCatalogo) {
+                var btn = document.getElementById("btn_sa_usar");
+                btn.disabled = true;
+                btn.innerHTML = "Salvando...";
+                var user = JSON.parse(localStorage.getItem("user") || "null");
+                api('guardarNovoServico', [{
+                    nome: nome, precoAdulto: valor, precoCrianca: valor, precoBebe: valor, custo: custo, ativo: "SI"
+                }, user])
+                    .then(function () {
+                        btn.disabled = false;
+                        btn.innerHTML = "Usar neste item";
+                        aplicarNoFormulario();
+                    })
+                    .catch(function (err) {
+                        alert("Não foi possível salvar no catálogo (o item será usado só nesta venda): " + err.message);
+                        btn.disabled = false;
+                        btn.innerHTML = "Usar neste item";
+                        aplicarNoFormulario();
+                    });
+            } else {
+                aplicarNoFormulario();
+            }
+        }
 
         function selecionarServico(nome, precoAd, precoCr, precoBb, custo) {
             document.getElementById("servicio_buscar").value = nome;
