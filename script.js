@@ -58,7 +58,8 @@ function api(fn, args) {
         'apagarFornecedor':       '/api/fornecedores/delete',
         'getUltimoSaldo':         '/api/caja/saldo',
         'registrarMovimiento':    '/api/caja/movimiento',
-        'getTaxaCambio':          '/api/cambio'
+        'getTaxaCambio':          '/api/cambio',
+        'registrarPagamento':     '/api/pagamentos/registrar'
     };
 
     var path = routeMap[fn] || ('/api/' + fn);
@@ -81,14 +82,15 @@ function api(fn, args) {
         'guardarNovoServico':  ['d','usuario'],
         'editarServico':       ['id','d','usuario'],
         'apagarServico':       ['id','usuario'],
-        'addFuncionario':      ['data'],
-        'editarFuncionario':   ['data'],
-        'deletarFuncionario':  ['id'],
+        'addFuncionario':      ['data','usuario'],
+        'editarFuncionario':   ['data','usuario'],
+        'deletarFuncionario':  ['id','usuario'],
         'salvarFornecedor':    ['dados','usuario'],
         'editarFornecedor':    ['dados','usuario'],
         'apagarFornecedor':    ['id','usuario'],
         'registrarMovimiento': ['d'],
-        'getTaxaCambio':       ['moedaDesejada']
+        'getTaxaCambio':       ['moedaDesejada'],
+        'registrarPagamento':  ['d','usuario']
     };
     
     var names = argNames[fn] || [];

@@ -99,19 +99,19 @@
                 <div class="value" style="color: #2980b9;" id="ventasMes">...</div>
             </div>
             <div class="card-info">
-                <h3>Lucro Total</h3>
+                <h3 id="lblLucroTotal">Lucro Total</h3>
                 <div class="value" style="color: #8e44ad;" id="lucroTotal">...</div>
             </div>
             <div class="card-info">
-                <h3>Caja ARS</h3>
+                <h3 id="lblCajaARS">Caja ARS</h3>
                 <div class="value" id="cajaARS">...</div>
             </div>
             <div class="card-info">
-                <h3>Caja USD</h3>
+                <h3 id="lblCajaUSD">Caja USD</h3>
                 <div class="value" id="cajaUSD">...</div>
             </div>
             <div class="card-info">
-                <h3>Caja BRL</h3>
+                <h3 id="lblCajaBRL">Caja BRL</h3>
                 <div class="value" id="cajaBRL">...</div>
             </div>
         </div>
@@ -187,6 +187,20 @@
             api('getDashboardData', [JSON.stringify(user), null])
                 .then(function (data) {
                     if (data) {
+                        // Quando "pessoal" vem true, os 4 cards abaixo mostram a comissão
+                        // do próprio funcionário (não o caixa da empresa) — ver getDashboardData no Worker.
+                        if (data.pessoal) {
+                            document.getElementById("lblLucroTotal").innerHTML = "Comissão Hoje";
+                            document.getElementById("lblCajaARS").innerHTML = "Comissão a Receber";
+                            document.getElementById("lblCajaUSD").innerHTML = "Comissão Recebida";
+                            document.getElementById("lblCajaBRL").innerHTML = "Total Recebido (Com. + Salário)";
+                        } else {
+                            document.getElementById("lblLucroTotal").innerHTML = "Lucro Total";
+                            document.getElementById("lblCajaARS").innerHTML = "Caja ARS";
+                            document.getElementById("lblCajaUSD").innerHTML = "Caja USD";
+                            document.getElementById("lblCajaBRL").innerHTML = "Caja BRL";
+                        }
+
                         document.getElementById("ventasHoy").innerHTML = (data.totalHoy || 0).toFixed(2) + " ARS";
                         document.getElementById("ventasMes").innerHTML = (data.totalMes || 0).toFixed(2) + " ARS";
                         document.getElementById("lucroTotal").innerHTML = (data.lucroTotal || 0).toFixed(2) + " ARS";

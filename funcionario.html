@@ -118,7 +118,12 @@
             </select>
 
             <fieldset class="permissoes-box">
-                <legend>Permissões extras (além das já incluídas pela função)</legend>
+                <legend>Permissões extras de visualização (além das já incluídas pela função)</legend>
+                <p style="margin: 0 0 8px; font-size: 13px; color: #777;">
+                    Marque para permitir que este funcionário <strong>visualize</strong> a página, mesmo que a
+                    função dele normalmente não dê acesso. Ações de gestão (criar/editar/apagar) continuam
+                    restritas a Admin, Gerente e SEO.
+                </p>
                 <div class="permissoes-grid" id="permissoesGrid"></div>
             </fieldset>
 
@@ -176,7 +181,7 @@
                 return '<label class="' + (incluida ? 'bloqueada' : '') + '">' +
                     '<input type="checkbox" value="' + p.key + '"' +
                     (marcada ? ' checked' : '') + (incluida ? ' disabled' : '') + '>' +
-                    escapeHtml(p.label) + (incluida ? ' (já incluída na função)' : '') +
+                    (incluida ? escapeHtml(p.label) + ' (já incluída na função)' : 'Visualizar: ' + escapeHtml(p.label)) +
                     '</label>';
             }).join('');
         }
@@ -232,6 +237,8 @@
 
 <button data-action="editar" data-id="${escapeHtml(f.id)}">Editar</button>
 
+<button data-action="pagamento" data-id="${escapeHtml(f.id)}">💰 Pagamento</button>
+
 <button data-action="eliminar" data-id="${escapeHtml(f.id)}">Eliminar</button>
 
 </td>
@@ -255,9 +262,43 @@
             var btn = e.target.closest("[data-action]");
             if (!btn) return;
             var id = btn.getAttribute("data-id");
-            if (btn.getAttribute("data-action") === "editar") editar(id);
+            var acao = btn.getAttribute("data-action");
+            if (acao === "editar") editar(id);
+            else if (acao === "pagamento") registrarPagamentoFuncionario(id);
             else eliminar(id);
         });
+
+        /**
+         * Registra que um funcionário recebeu comissão ou salário (grava na aba
+         * PAGAMENTOS do backend). Usado pelo dashboard pessoal para calcular
+         * "comissão a receber" (gerada - já paga) e "total recebido".
+         */
+        function registrarPagamentoFuncionario(id) {
+            var f = funcionariosCache.find(function (x) { return String(x.id) === String(id); });
+            if (!f) return;
+
+            var tipo = prompt("Tipo de pagamento para " + f.nome + ":\nDigite COMISSAO ou SALARIO", "COMISSAO");
+            if (!tipo) return;
+            tipo = tipo.trim().toUpperCase() === "SALARIO" ? "SALARIO" : "COMISSAO";
+
+            var valorStr = prompt("Valor pago (" + tipo + ") para " + f.nome + ":");
+            var valor = Number(String(valorStr || "").replace(",", "."));
+            if (!valor || valor <= 0) {
+                if (valorStr !== null) alert("Valor inválido.");
+                return;
+            }
+
+            var moeda = prompt("Moeda (ARS, USD ou BRL):", "ARS");
+            moeda = (moeda || "ARS").trim().toUpperCase();
+
+            api('registrarPagamento', [{ funcionarioId: f.id, funcionarioNome: f.nome, tipo: tipo, valor: valor, moeda: moeda }, usuarioAtual])
+                .then(function () {
+                    alert("Pagamento registrado!");
+                })
+                .catch(function (err) {
+                    alert("Erro ao registrar pagamento: " + err.message);
+                });
+        }
 
         // =======================================================================================
         // GUARDAR OU EDITAR FUNCIONARIO (Proteção Assíncrona e Spinners)
