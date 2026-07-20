@@ -132,17 +132,6 @@
     <script>
         var usuarioLocal = null;
 
-        function verificarPermissaoLocal() {
-            var strUser = localStorage.getItem("pdv_usuario");
-            if(strUser) {
-                usuarioLocal = JSON.parse(strUser);
-                var func = usuarioLocal.funcao ? usuarioLocal.funcao.toUpperCase() : "";
-                if(func === "ADMIN" || func === "GERENTE" || func === "CEO") {
-                    document.getElementById("btnNovoFornecedor").style.display = "block";
-                }
-            }
-        }
-
         function carregarFornecedores() {
             api('getFornecedores', [])
                 .then(function (dados) {
@@ -151,36 +140,48 @@
                         html = "<tr><td colspan='6'>Nenhum fornecedor encontrado.</td></tr>";
                     } else {
                         dados.forEach(function (f) {
-                            var nn = f.nome ? f.nome.replace(/'/g, "\\'") : "";
-                            var nr = f.representante ? f.representante.replace(/'/g, "\\'") : "";
-                            var nt = f.telefone ? f.telefone.replace(/'/g, "\\'") : "";
-                            var ne = f.email ? f.email.replace(/'/g, "\\'") : "";
-                            var ns = f.servico ? f.servico.replace(/'/g, "\\'") : "";
-                            var editParams = "'" + f.id + "', '" + nn + "', '" + nr + "', '" + nt + "', '" + ne + "', '" + ns + "'";
-
                             var funcs = "";
                             var role = usuarioLocal && usuarioLocal.funcao ? usuarioLocal.funcao.toUpperCase() : "";
-                            if(role === "ADMIN" || role === "GERENTE" || role === "CEO"){
-                                funcs = "<button class='btn-edit' onclick=\"editarAcao(" + editParams + ")\">📝</button>" +
-                                        "<button class='btn-delete' onclick=\"apagarAcao('" + f.id + "')\">🗑️</button>";
+                            if (role === "ADMIN" || role === "GERENTE" || role === "CEO") {
+                                funcs = "<button class='btn-edit' data-action='editar' data-id='" + escapeHtml(f.id) + "'>📝</button>" +
+                                        "<button class='btn-delete' data-action='apagar' data-id='" + escapeHtml(f.id) + "'>🗑️</button>";
                             } else {
                                 funcs = "<span style='color:#ccc;'>Sem permissão</span>";
                             }
 
-                            html += "<tr>" +
-                                "<td><strong>" + f.nome + "</strong></td>" +
-                                "<td>" + f.representante + "</td>" +
-                                "<td>" + f.telefone + "</td>" +
-                                "<td>" + f.email + "</td>" +
-                                "<td>" + f.servico + "</td>" +
+                            html += "<tr data-nome='" + escapeHtml(f.nome) + "' data-representante='" + escapeHtml(f.representante) +
+                                "' data-telefone='" + escapeHtml(f.telefone) + "' data-email='" + escapeHtml(f.email) +
+                                "' data-servico='" + escapeHtml(f.servico) + "'>" +
+                                "<td><strong>" + escapeHtml(f.nome) + "</strong></td>" +
+                                "<td>" + escapeHtml(f.representante) + "</td>" +
+                                "<td>" + escapeHtml(f.telefone) + "</td>" +
+                                "<td>" + escapeHtml(f.email) + "</td>" +
+                                "<td>" + escapeHtml(f.servico) + "</td>" +
                                 "<td>" + funcs + "</td>" +
                                 "</tr>";
                         });
                     }
                     document.getElementById("tabelaCorpo").innerHTML = html;
                 })
-                .getFornecedores();
+                .catch(function (err) {
+                    document.getElementById("tabelaCorpo").innerHTML =
+                        "<tr><td colspan='6' style='color:#e74c3c;'>Erro ao carregar: " + escapeHtml(err.message) + "</td></tr>";
+                });
         }
+
+        // Delegação de evento: evita colocar dados do fornecedor dentro de atributos onclick.
+        document.getElementById("tabelaCorpo").addEventListener("click", function (e) {
+            var btn = e.target.closest("[data-action]");
+            if (!btn) return;
+            var id = btn.getAttribute("data-id");
+            if (btn.getAttribute("data-action") === "apagar") {
+                apagarAcao(id);
+                return;
+            }
+            var row = btn.closest("tr");
+            editarAcao(id, row.getAttribute("data-nome"), row.getAttribute("data-representante"),
+                row.getAttribute("data-telefone"), row.getAttribute("data-email"), row.getAttribute("data-servico"));
+        });
 
         function abrirModal() {
             document.getElementById("formFornecedor").reset();
@@ -231,8 +232,7 @@
                         alert('Erro: ' + err.message);
                         btn.innerHTML = 'Salvar';
                         btn.disabled = false;
-                    })
-                    .editarFornecedor(dados, usuarioLocal);
+                    });
             } else {
                 api('salvarFornecedor', [dados, usuarioLocal])
                     .then(function(res) {
@@ -245,8 +245,7 @@
                         alert('Erro: ' + err.message);
                         btn.innerHTML = 'Salvar';
                         btn.disabled = false;
-                    })
-                    .salvarFornecedor(dados, usuarioLocal);
+                    });
             }
         }
 
@@ -258,8 +257,14 @@
             }
         }
 
-        verificarPermissaoLocal();
-        carregarFornecedores();
+        usuarioLocal = protegerPagina('fornecedores');
+        if (usuarioLocal) {
+            var func = usuarioLocal.funcao ? usuarioLocal.funcao.toUpperCase() : "";
+            if (func === "ADMIN" || func === "GERENTE" || func === "CEO") {
+                document.getElementById("btnNovoFornecedor").style.display = "block";
+            }
+            carregarFornecedores();
+        }
     </script>
 </body>
 </html>

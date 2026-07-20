@@ -47,7 +47,7 @@
     <div class="header">
 
         <h2>🏢 Dashboard Empresarial</h2>
-        <div class="user">👤 Admin</div>
+        <div class="user" id="userDisplay">👤 Carregando...</div>
 
     </div>
 
@@ -123,6 +123,14 @@
     </div>
 
     <script>
+        var user = null;
+
+        document.addEventListener("DOMContentLoaded", function () {
+            user = protegerPagina('dashboardEmpresa');
+            if (!user) return;
+            document.getElementById("userDisplay").innerHTML = "👤 " + escapeHtml(user.nome) + " (" + escapeHtml(user.funcao) + ")";
+        });
+
         // Carregar a biblioteca do Google Charts
         google.charts.load('current', { packages: ['corechart'] });
         google.charts.setOnLoadCallback(configurarDatasIniciais);
@@ -180,7 +188,7 @@
             document.getElementById("kpiQtd").innerHTML = "...";
             document.getElementById("kpiLucro").innerHTML = "...";
 
-            api('getDashboardEmpresa', [JSON.stringify(usuario), filtros])
+            api('getDashboardEmpresa', [userLocal, objFiltro])
                 .then(function (d) {
                     document.getElementById('kpiPeriodo').innerHTML = '$ ' + d.totalPeriodo.toFixed(2);
                     document.getElementById("kpiQtd").innerHTML = d.qtdVendasPeriodo;
@@ -191,7 +199,9 @@
                     crearPie("chartMonedas", d.monedas, "Volume por Moeda (Original)");
                     crearGrafico("chartDias", d.ventasPorDia, "ARS x Dia");
                 })
-                .getDashboardEmpresa(userLocal, objFiltro);
+                .catch(function (err) {
+                    console.error("Erro ao carregar dashboard empresa:", err);
+                });
         }
 
         function crearGrafico(id, data, title) {

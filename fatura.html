@@ -1,265 +1,178 @@
 <!--
     =======================================================================================
-    ARQUIVO DO SISTEMA: fornecedores.html (Módulo Fornecedores)
-    DESCRIÇÃO: Tela de Gestão de Parceiros Comerciais (Fornecedores).
-    Lista o portfólio de empresas com as quais o PDV possui conexão.
+    ARQUIVO DO SISTEMA: fatura.html
+    DESCRIÇÃO: Comprovante/Voucher da venda recém-concluída.
+    Lê os dados salvos em localStorage("fatura_data") por ventas.html logo após guardar()
+    ter sucesso, e monta um recibo pronto para impressão.
     =======================================================================================
 -->
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
+    <title>Fatura - PDV Turismo</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Fornecedores - PDV Turismo</title>
     <link rel="stylesheet" href="style.css">
     <script src="script.js"></script>
+
     <style>
-        .btn-voltar {
-            background: #34495e;
-            color: white;
-            padding: 8px;
-            border: none;
-            cursor: pointer;
-            border-radius: 5px;
-            margin-bottom: 15px;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
+        .fatura-box {
+            max-width: 700px;
+            margin: 20px auto;
             background: white;
-            border-radius: 8px;
-            overflow: hidden;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
         }
-
-        th {
-            background: #2c3e50;
-            color: white;
-            padding: 12px;
-            text-align: left;
+        .fatura-topo {
+            text-align: center;
+            border-bottom: 2px solid #2c3e50;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
         }
+        .fatura-topo h2 { margin: 0; color: #2c3e50; }
+        .fatura-topo p { margin: 4px 0 0; color: #7f8c8d; font-size: 13px; }
 
-        td {
-            padding: 12px;
-            border-bottom: 1px solid #ddd;
+        .fatura-info { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; font-size: 14px; }
+        .fatura-info div span { display:block; color:#7f8c8d; font-size:11px; text-transform:uppercase; }
+
+        table.itens { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        table.itens th { background: #2c3e50; color: white; padding: 8px; text-align: left; font-size: 12px; }
+        table.itens td { padding: 8px; border-bottom: 1px solid #eee; font-size: 13px; }
+        table.itens td.num, table.itens th.num { text-align: right; }
+
+        .fatura-totais { text-align: right; font-size: 14px; }
+        .fatura-totais .total-final { font-size: 20px; font-weight: bold; color: #27ae60; margin-top: 8px; }
+
+        .fatura-acoes { text-align: center; margin-top: 25px; }
+        .fatura-acoes button { width: auto; padding: 12px 25px; margin: 0 5px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+
+        @media print {
+            .no-print { display: none !important; }
+            .header { display: none !important; }
+            .fatura-box { box-shadow: none; margin: 0; max-width: 100%; }
         }
-
-        .btn-add { background-color: #27ae60; color: white; padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
-        .btn-edit { background-color: #f39c12; color: white; padding: 5px 10px; border: none; border-radius: 3px; cursor: pointer; margin-right: 5px; }
-        .btn-delete { background-color: #e74c3c; color: white; padding: 5px 10px; border: none; border-radius: 3px; cursor: pointer; }
-
-        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); overflow: auto; }
-        .modal-content { background-color: #fefefe; margin: 5% auto; padding: 20px; border-radius: 8px; width: 80%; max-width: 500px; }
-        .close-modal { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
-        .close-modal:hover { color: black; }
-        .form-group { margin-bottom: 15px; }
-        .form-group label { display: block; font-weight: bold; margin-bottom: 5px; }
-        .form-group input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
-        .btn-salvar { background: #27ae60; color: white; padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; width: 100%; }
-        .table-wrapper { overflow-x: auto; }
     </style>
 </head>
 
 <body>
-    <div class="header">
-        <h2>🤝 GESTÃO DE FORNECEDORES</h2>
-        <div style="text-align: left; margin-bottom: 20px;">
-            <button type="button" onclick="abrir('index')" style="background-color: #34495e; color: white; padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; width: auto; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-                ⬅️ Voltar ao Dashboard
-            </button>
-        </div>
+
+    <div class="header no-print">
+        <h2>🧾 Fatura / Voucher</h2>
+        <div class="user" id="userDisplay">👤 Carregando...</div>
     </div>
 
-    <div class="container">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-            <h3>Lista de Fornecedores</h3>
-            <button id="btnNovoFornecedor" class="btn-add" onclick="abrirModal()" style="display:none;">➕ Adicionar</button>
-        </div>
-
-        <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Nome / Empresa</th>
-                        <th>Representante</th>
-                        <th>Telefone</th>
-                        <th>Email</th>
-                        <th>Serviço Prestado</th>
-                        <th>Ações</th>
-                    </tr>
-                </thead>
-                <tbody id="tabelaCorpo">
-                    <tr>
-                        <td colspan="6">Carregando fornecedores...</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+    <div class="container no-print" style="max-width:700px; margin: 20px auto 0 auto; padding: 0;">
+        <button type="button" onclick="abrir('index')" style="background-color: #34495e; color: white; padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; width: auto; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            ⬅️ Voltar ao Dashboard
+        </button>
     </div>
 
-    <div id="modalFornecedor" class="modal">
-        <div class="modal-content">
-            <span class="close-modal" onclick="fecharModal()">&times;</span>
-            <h3 id="modalTitle">Cadastrar Fornecedor</h3>
-            <form id="formFornecedor" onsubmit="event.preventDefault(); salvarFornecedor();">
-                <input type="hidden" id="f_id">
-                <div class="form-group">
-                    <label>Nome / Empresa</label>
-                    <input type="text" id="f_nome" required>
-                </div>
-                <div class="form-group">
-                    <label>Representante Comercial</label>
-                    <input type="text" id="f_representante">
-                </div>
-                <div class="form-group">
-                    <label>Telefone</label>
-                    <input type="text" id="f_telefone">
-                </div>
-                <div class="form-group">
-                    <label>Email</label>
-                    <input type="email" id="f_email">
-                </div>
-                <div class="form-group">
-                    <label>Serviço Prestado</label>
-                    <input type="text" id="f_servico">
-                </div>
-                <button type="submit" class="btn-salvar" id="btnSalvarModal">Salvar</button>
-            </form>
+    <div id="semDados" class="fatura-box" style="display:none; text-align:center;">
+        <p style="color:#7f8c8d;">Nenhuma fatura disponível para exibir. Gere uma nova venda para ver o comprovante aqui.</p>
+        <button type="button" onclick="abrir('ventas')" style="width:auto; padding:10px 20px; background:#27ae60; color:white; border:none; border-radius:5px; cursor:pointer; font-weight:bold;">
+            Ir para Vendas
+        </button>
+    </div>
+
+    <div id="faturaBox" class="fatura-box" style="display:none;">
+        <div class="fatura-topo">
+            <h2>Travel Santur</h2>
+            <p>Comprovante de Venda</p>
+        </div>
+
+        <div class="fatura-info">
+            <div><span>Transação</span><b id="fTransacao">-</b></div>
+            <div><span>Data</span><b id="fData">-</b></div>
+            <div><span>Cliente</span><b id="fCliente">-</b></div>
+            <div><span>Status</span><b id="fStatus">-</b></div>
+            <div><span>Funcionário</span><b id="fFuncionario">-</b></div>
+            <div><span>Closer</span><b id="fCloser">-</b></div>
+            <div><span>Forma de Pagamento</span><b id="fPagamento">-</b></div>
+            <div><span>Moeda</span><b id="fMoeda">-</b></div>
+        </div>
+
+        <table class="itens">
+            <thead>
+                <tr>
+                    <th>Serviço</th>
+                    <th style="text-align:center">Ad.</th>
+                    <th style="text-align:center">Cr.</th>
+                    <th style="text-align:center">Bb.</th>
+                    <th class="num">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody id="fItens"></tbody>
+        </table>
+
+        <div class="fatura-totais">
+            <div>Subtotal: <span id="fSubtotal">0.00</span></div>
+            <div id="fDescontoLinha" style="display:none;">Desconto: <span id="fDesconto">0.00</span></div>
+            <div class="total-final">Total: <span id="fTotal">0.00</span></div>
+        </div>
+
+        <div class="fatura-acoes no-print">
+            <button onclick="window.print()" style="background:#2980b9; color:white;">🖨️ Imprimir</button>
+            <button onclick="abrir('ventas')" style="background:#27ae60; color:white;">+ Nova Venda</button>
         </div>
     </div>
 
     <script>
-        var usuarioLocal = null;
+        var _user = null;
 
-        function verificarPermissaoLocal() {
-            var strUser = localStorage.getItem("pdv_usuario");
-            if(strUser) {
-                usuarioLocal = JSON.parse(strUser);
-                var func = usuarioLocal.funcao ? usuarioLocal.funcao.toUpperCase() : "";
-                if(func === "ADMIN" || func === "GERENTE" || func === "CEO") {
-                    document.getElementById("btnNovoFornecedor").style.display = "block";
-                }
+        document.addEventListener("DOMContentLoaded", function () {
+            _user = protegerPagina('fatura');
+            if (!_user) return;
+
+            document.getElementById("userDisplay").innerHTML = "👤 " + escapeHtml(_user.nome) + " (" + escapeHtml(_user.funcao) + ")";
+            renderizarFatura();
+        });
+
+        function renderizarFatura() {
+            var raw = localStorage.getItem("fatura_data");
+            var dados = raw ? JSON.parse(raw) : null;
+
+            if (!dados || !dados.carrinho || dados.carrinho.length === 0) {
+                document.getElementById("semDados").style.display = "block";
+                return;
             }
-        }
 
-        function carregarFornecedores() {
-            api('getFornecedores', [])
-                .then(function (dados) {
-                    var html = "";
-                    if (dados.length == 0) {
-                        html = "<tr><td colspan='6'>Nenhum fornecedor encontrado.</td></tr>";
-                    } else {
-                        dados.forEach(function (f) {
-                            var nn = f.nome ? f.nome.replace(/'/g, "\\'") : "";
-                            var nr = f.representante ? f.representante.replace(/'/g, "\\'") : "";
-                            var nt = f.telefone ? f.telefone.replace(/'/g, "\\'") : "";
-                            var ne = f.email ? f.email.replace(/'/g, "\\'") : "";
-                            var ns = f.servico ? f.servico.replace(/'/g, "\\'") : "";
-                            var editParams = "'" + f.id + "', '" + nn + "', '" + nr + "', '" + nt + "', '" + ne + "', '" + ns + "'";
+            document.getElementById("faturaBox").style.display = "block";
 
-                            var funcs = "";
-                            var role = usuarioLocal && usuarioLocal.funcao ? usuarioLocal.funcao.toUpperCase() : "";
-                            if(role === "ADMIN" || role === "GERENTE" || role === "CEO"){
-                                funcs = "<button class='btn-edit' onclick=\"editarAcao(" + editParams + ")\">📝</button>" +
-                                        "<button class='btn-delete' onclick=\"apagarAcao('" + f.id + "')\">🗑️</button>";
-                            } else {
-                                funcs = "<span style='color:#ccc;'>Sem permissão</span>";
-                            }
+            document.getElementById("fTransacao").textContent = String(dados.idTransacao || "-").substring(0, 12).toUpperCase();
+            document.getElementById("fData").textContent = dados.dataVenda ? new Date(dados.dataVenda).toLocaleString("es-AR") : "-";
+            document.getElementById("fCliente").textContent = dados.cliente || "-";
+            document.getElementById("fStatus").textContent = dados.status || "-";
+            document.getElementById("fFuncionario").textContent = dados.funcionario || "-";
+            document.getElementById("fCloser").textContent = dados.closer || "-";
+            document.getElementById("fPagamento").textContent = dados.forma_pagamento || "-";
+            document.getElementById("fMoeda").textContent = dados.moeda || "-";
 
-                            html += "<tr>" +
-                                "<td><strong>" + f.nome + "</strong></td>" +
-                                "<td>" + f.representante + "</td>" +
-                                "<td>" + f.telefone + "</td>" +
-                                "<td>" + f.email + "</td>" +
-                                "<td>" + f.servico + "</td>" +
-                                "<td>" + funcs + "</td>" +
-                                "</tr>";
-                        });
-                    }
-                    document.getElementById("tabelaCorpo").innerHTML = html;
-                })
-                .getFornecedores();
-        }
+            var html = "";
+            var subtotalGeral = 0;
+            dados.carrinho.forEach(function (item) {
+                var subtotal = (item.adultos * item.valor_ad) + (item.criancas * item.valor_cr) + (item.bebes * item.valor_bb);
+                subtotalGeral += subtotal;
+                html += "<tr>" +
+                    "<td>" + escapeHtml(item.servico) + "</td>" +
+                    "<td style='text-align:center'>" + (item.adultos || 0) + "</td>" +
+                    "<td style='text-align:center'>" + (item.criancas || 0) + "</td>" +
+                    "<td style='text-align:center'>" + (item.bebes || 0) + "</td>" +
+                    "<td class='num'>" + subtotal.toFixed(2) + "</td>" +
+                    "</tr>";
+            });
+            document.getElementById("fItens").innerHTML = html;
 
-        function abrirModal() {
-            document.getElementById("formFornecedor").reset();
-            document.getElementById("f_id").value = "";
-            document.getElementById("modalTitle").innerText = "Cadastrar Fornecedor";
-            document.getElementById("modalFornecedor").style.display = "block";
-        }
-
-        function fecharModal() {
-            document.getElementById("modalFornecedor").style.display = "none";
-        }
-
-        function editarAcao(id, nome, rep, tel, email, ser) {
-            document.getElementById("f_id").value = id;
-            document.getElementById("f_nome").value = nome !== 'undefined' ? nome : '';
-            document.getElementById("f_representante").value = rep !== 'undefined' ? rep : '';
-            document.getElementById("f_telefone").value = tel !== 'undefined' ? tel : '';
-            document.getElementById("f_email").value = email !== 'undefined' ? email : '';
-            document.getElementById("f_servico").value = ser !== 'undefined' ? ser : '';
-            document.getElementById("modalTitle").innerText = "Editar Fornecedor";
-            document.getElementById("modalFornecedor").style.display = "block";
-        }
-
-        function salvarFornecedor() {
-            var btn = document.getElementById("btnSalvarModal");
-            btn.innerHTML = "Salvando...";
-            btn.disabled = true;
-
-            var id = document.getElementById("f_id").value;
-            var dados = {
-                id: id,
-                nome: document.getElementById("f_nome").value,
-                representante: document.getElementById("f_representante").value,
-                telefone: document.getElementById("f_telefone").value,
-                email: document.getElementById("f_email").value,
-                servico: document.getElementById("f_servico").value
-            };
-
-            if (id) {
-                api('editarFornecedor', [dados, usuarioLocal])
-                    .then(function(res) {
-                        fecharModal();
-                        carregarFornecedores();
-                        btn.innerHTML = 'Salvar';
-                        btn.disabled = false;
-                    })
-                    .catch(function(err) {
-                        alert('Erro: ' + err.message);
-                        btn.innerHTML = 'Salvar';
-                        btn.disabled = false;
-                    })
-                    .editarFornecedor(dados, usuarioLocal);
-            } else {
-                api('salvarFornecedor', [dados, usuarioLocal])
-                    .then(function(res) {
-                        fecharModal();
-                        carregarFornecedores();
-                        btn.innerHTML = 'Salvar';
-                        btn.disabled = false;
-                    })
-                    .catch(function(err) {
-                        alert('Erro: ' + err.message);
-                        btn.innerHTML = 'Salvar';
-                        btn.disabled = false;
-                    })
-                    .salvarFornecedor(dados, usuarioLocal);
+            var desconto = Number(dados.desconto || 0);
+            document.getElementById("fSubtotal").textContent = subtotalGeral.toFixed(2) + " " + escapeHtml(dados.moeda || "");
+            if (desconto > 0) {
+                document.getElementById("fDescontoLinha").style.display = "block";
+                document.getElementById("fDesconto").textContent = desconto.toFixed(2) + " " + escapeHtml(dados.moeda || "");
             }
+            document.getElementById("fTotal").textContent = Number(dados.total || 0).toFixed(2) + " " + escapeHtml(dados.moeda || "");
         }
-
-        function apagarAcao(id) {
-            if (confirm('Tem certeza que deseja apagar este fornecedor?')) {
-                api('apagarFornecedor', [id, usuarioLocal])
-                    .then(function(res) { carregarFornecedores(); })
-                    .catch(function(err) { alert('Erro: ' + err.message); });
-            }
-        }
-
-        verificarPermissaoLocal();
-        carregarFornecedores();
     </script>
+
 </body>
 </html>

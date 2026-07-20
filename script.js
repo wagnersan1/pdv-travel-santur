@@ -1,9 +1,9 @@
 // =======================================================================================
 // ARQUIVO: script.js — Travel Santur PDV
-// Chama o Cloudflare Worker ponte (que repassa para o Apps Script)
+// Chama o Cloudflare Worker que fala direto com o Google Sheets API v4.
 // =======================================================================================
 
-var WORKER_URL = 'https://pdv-travel-santur.cadastro-de-sevicio-santur.workers.dev';
+var WORKER_URL = 'https://pdv-travel-santur.wagnerbarrossantana.workers.dev';
 var BASE_URL = window.location.origin + '/';
 
 function api(fn, args) {
@@ -80,19 +80,24 @@ function api(fn, args) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
     }).then(function(r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
+        return r.json().catch(function () { return {}; }).then(function (data) {
+            if (!r.ok) throw new Error((data && (data.error || data.message)) || ('HTTP ' + r.status));
+            return data;
+        });
     });
 }
 
 function getPermisos(funcao) {
+    var TUDO = ['index', 'ventas', 'clientes', 'caja', 'fatura', 'servicos', 'fornecedores', 'funcionario', 'dashboard', 'dashboardEmpresa', 'listaVentas', 'painel'];
     var permisos = {
-        ADMIN:    { paginas: ['index','ventas','clientes','caja','funcionarios','dashboard','dashboardEmpresa','reportes','painel'], acciones: ['crear','editar','eliminar','ver'] },
-        GERENTE:  { paginas: ['index','ventas','clientes','caja','dashboard','dashboardEmpresa','reportes','painel'], acciones: ['crear','editar','ver'] },
-        VENDEDOR: { paginas: ['index','ventas','clientes'], acciones: ['crear','ver'] },
-        CAJA:     { paginas: ['index','caja'], acciones: ['crear','ver'] }
+        ADMIN:    { paginas: TUDO, acciones: ['crear', 'editar', 'eliminar', 'ver'] },
+        CEO:      { paginas: TUDO, acciones: ['crear', 'editar', 'eliminar', 'ver'] },
+        GERENTE:  { paginas: ['index', 'ventas', 'clientes', 'caja', 'fatura', 'servicos', 'fornecedores', 'dashboard', 'dashboardEmpresa', 'listaVentas', 'painel'], acciones: ['crear', 'editar', 'ver'] },
+        CO:       { paginas: ['index', 'ventas', 'clientes', 'fatura', 'listaVentas'], acciones: ['crear', 'ver'] },
+        VENDEDOR: { paginas: ['index', 'ventas', 'clientes', 'fatura', 'listaVentas'], acciones: ['crear', 'ver'] },
+        CAJA:     { paginas: ['index', 'caja'], acciones: ['crear', 'ver'] }
     };
-    return permisos[funcao] || { paginas: [], acciones: [] };
+    return permisos[(funcao || '').toUpperCase()] || { paginas: [], acciones: [] };
 }
 
 function logout() {
@@ -113,11 +118,30 @@ function verificarLogin() {
     return user;
 }
 
+/**
+ * Guarda de acesso por página: exige login e confere se o papel do usuário
+ * pode abrir "pageKey" (conforme getPermisos). Redireciona ao index se negado.
+ * Isso evita que um usuário comum navegue por engano/URL direta para telas que
+ * não deveria ver — não substitui a validação de permissões no backend.
+ */
+function protegerPagina(pageKey) {
+    var user = verificarLogin();
+    if (!user) return null;
+
+    var permisos = getPermisos(user.funcao);
+    if (permisos.paginas.indexOf(pageKey) === -1) {
+        alert('⛔ Acesso Negado\n\nVocê não tem permissão para acessar esta página.');
+        window.location.href = BASE_URL + 'index.html';
+        return null;
+    }
+    return user;
+}
+
 function mostrarUsuario() {
     var user = verificarLogin();
     if (user) {
         var el = document.querySelector('.user');
-        if (el) el.innerHTML = '👤 ' + user.nome + ' (' + user.funcao + ')';
+        if (el) el.innerHTML = '👤 ' + escapeHtml(user.nome) + ' (' + escapeHtml(user.funcao) + ')';
     }
 }
 
@@ -129,3 +153,17 @@ function formatDate(data) {
 }
 function alerta(msg)    { alert(msg); }
 function confirmar(msg) { return confirm(msg); }
+
+/**
+ * Escapa texto antes de injetar em innerHTML, prevenindo XSS armazenado
+ * (ex.: nome de cliente/serviço contendo "<script>" ou aspas).
+ */
+function escapeHtml(str) {
+    if (str === undefined || str === null) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}

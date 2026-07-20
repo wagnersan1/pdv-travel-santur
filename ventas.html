@@ -198,8 +198,9 @@
         // descuento especial o de cambiar la tasa del dólar a mano.
         // =======================================================================================
         window.addEventListener("DOMContentLoaded", function () {
-            var userLocal = verificarLogin();
-            if (userLocal && (userLocal.funcao === "ADMIN" || userLocal.funcao === "GERENTE" || userLocal.funcao === "CO")) {
+            var userLocal = protegerPagina('ventas');
+            if (!userLocal) return;
+            if (userLocal.funcao === "ADMIN" || userLocal.funcao === "GERENTE" || userLocal.funcao === "CO") {
                 document.getElementById("area_admin").style.display = "block";
             }
 
@@ -242,8 +243,7 @@
                             }
                         }
                     });
-                })
-                .getFuncionarios();
+                });
         });
 
         // ===============================
@@ -268,17 +268,25 @@
                         var html = "";
                         clientes.forEach(function (c) {
                             html += `
-    <div onclick="selecionarCliente('${c.id}','${c.nome}')">
-        ${c.nome} | ${c.documento} | ${c.hotel}
+    <div data-id="${escapeHtml(c.id)}" data-nome="${escapeHtml(c.nome)}">
+        ${escapeHtml(c.nome)} | ${escapeHtml(c.documento)} | ${escapeHtml(c.hotel)}
     </div>`;
                         });
 
                         document.getElementById("lista_clientes").innerHTML = html;
                         document.getElementById("lista_clientes").style.display = "block";
                     })
-                    .buscarClientes(texto);
+                    .catch(function (err) {
+                        console.error("Erro ao buscar clientes:", err);
+                    });
             }, 300);
         }
+
+        // Delegação de evento: evita injetar dados do cliente dentro de atributos onclick.
+        document.getElementById("lista_clientes").addEventListener("click", function (e) {
+            var item = e.target.closest("[data-id]");
+            if (item) selecionarCliente(item.getAttribute("data-id"), item.getAttribute("data-nome"));
+        });
 
         function selecionarCliente(id, nome) {
 
@@ -313,17 +321,28 @@
                         var html = "";
                         servicos.forEach(function (s) {
                             html += `
-    <div onclick="selecionarServico('${s.nome}', '${s.precoAdulto}', '${s.precoCrianca}', '${s.precoBebe}', '${s.custo}')">
-        ${s.nome} | Ad: $${s.precoAdulto} / Cr: $${s.precoCrianca} / Bb: $${s.precoBebe} (Custo: ${s.custo})
+    <div data-nome="${escapeHtml(s.nome)}" data-ad="${escapeHtml(s.precoAdulto)}" data-cr="${escapeHtml(s.precoCrianca)}" data-bb="${escapeHtml(s.precoBebe)}" data-custo="${escapeHtml(s.custo)}">
+        ${escapeHtml(s.nome)} | Ad: $${escapeHtml(s.precoAdulto)} / Cr: $${escapeHtml(s.precoCrianca)} / Bb: $${escapeHtml(s.precoBebe)} (Custo: ${escapeHtml(s.custo)})
     </div>`;
                         });
 
                         document.getElementById("lista_servicos").innerHTML = html;
                         document.getElementById("lista_servicos").style.display = "block";
                     })
-                    .buscarServicos(texto);
+                    .catch(function (err) {
+                        console.error("Erro ao buscar serviços:", err);
+                    });
             }, 300);
         }
+
+        // Delegação de evento: evita injetar dados do serviço dentro de atributos onclick.
+        document.getElementById("lista_servicos").addEventListener("click", function (e) {
+            var item = e.target.closest("[data-nome]");
+            if (item) {
+                selecionarServico(item.getAttribute("data-nome"), item.getAttribute("data-ad"),
+                    item.getAttribute("data-cr"), item.getAttribute("data-bb"), item.getAttribute("data-custo"));
+            }
+        });
 
         function selecionarServico(nome, precoAd, precoCr, precoBb, custo) {
             document.getElementById("servicio_buscar").value = nome;
@@ -440,7 +459,7 @@
                 var subtotal = (item.adultos * item.valor_ad) + (item.criancas * item.valor_cr) + (item.bebes * item.valor_bb);
                 html += `
                 <div style="display:flex; justify-content:space-between; align-items: center; padding:5px 0; border-bottom:1px solid #eee;">
-                    <span style="flex:1;"><b>${item.servico}</b> (${sumPessoas} pax)</span>
+                    <span style="flex:1;"><b>${escapeHtml(item.servico)}</b> (${sumPessoas} pax)</span>
                     <span style="font-weight:bold;">$ ${subtotal.toFixed(2)}</span>
                     <div style="display:flex;">
                         <button type="button" onclick="editarNoCarrinho(${index})" style="background:#f39c12; margin-left: 10px; width: 25px; height: 25px; border-radius:50%; border:none; color:white; cursor:pointer; display:flex; justify-content:center; align-items:center;" title="Editar item">✏️</button>
@@ -525,13 +544,14 @@
                 desconto: desc,
                 usar_cambio_manual: document.getElementById("usar_cambio_manual").value === "SIM",
                 taxa_manual: Number(document.getElementById("taxa_manual").value) || 1,
-                total: totalCalc > 0 ? totalCalc : 0
+                total: totalCalc > 0 ? totalCalc : 0,
+                dataVenda: new Date().toISOString()
             };
 
             // Puxa o JSON Token do Cache do Navegador, enviando às escuras para o Backend certificar as permissões
             var user = JSON.parse(localStorage.getItem("user") || "null");
 
-            api('guardarVenta', [d, usuario])
+            api('guardarVenta', [datos, user])
                 .then(function (idRetornada) {
                     datos.idTransacao = idRetornada || "OFFLINE-000";
                     localStorage.setItem("fatura_data", JSON.stringify(datos));
@@ -547,7 +567,7 @@
                     document.getElementById("resultado").innerHTML = `
                         <div style="background: #e8f8f5; padding: 20px; border-radius: 8px; border-left: 5px solid #27ae60; margin-top: 15px; text-align: left;">
                             <h3 style="color:#27ae60; margin-top:0;">✅ Venda Concluída!</h3>
-                            <p>A transação ID: <b>${datos.idTransacao.substring(0, 8).toUpperCase()}</b> foi salva com sucesso no Google Sheets.</p>
+                            <p>A transação ID: <b>${escapeHtml(String(datos.idTransacao).substring(0, 8).toUpperCase())}</b> foi salva com sucesso no Google Sheets.</p>
                             <a href="${linkFatura}" target="_blank" style="display:inline-block; padding:12px 25px; background:#2980b9; color:white; text-decoration:none; border-radius:5px; font-weight:bold; margin-top:10px; font-size:16px;">
                                 🖨️ ABRIR FATURA E VOUCHERS
                             </a>
@@ -557,15 +577,12 @@
                     document.getElementById("cliente_buscar").value = "";
                     document.getElementById("cliente_id").value = "";
                 })
-                .withFailureHandler(function (error) {
+                .catch(function (error) {
                     alert("Error: " + error.message);
                     btn.disabled = false;
                     btn.innerHTML = 'Guardar Venta';
-                })
-                .guardarVenta(datos, user);
+                });
         }
-
-    </script>
 
     </script>
 

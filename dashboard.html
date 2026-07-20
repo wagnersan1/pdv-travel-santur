@@ -95,10 +95,13 @@
     </div>
 
     <script>
-        var user = JSON.parse(localStorage.getItem("user") || "null");
-        if (user && user.nome) {
-            document.querySelector(".user").innerHTML = "👤 " + user.nome + " (" + (user.funcao || "Visitante") + ")";
-        }
+        var user = null;
+
+        document.addEventListener("DOMContentLoaded", function () {
+            user = protegerPagina('dashboard');
+            if (!user) return;
+            document.querySelector(".user").innerHTML = "👤 " + escapeHtml(user.nome) + " (" + escapeHtml(user.funcao || "Visitante") + ")";
+        });
 
         google.charts.load('current', { packages: ['corechart'] });
         google.charts.setOnLoadCallback(configurarDatasIniciais);
@@ -145,12 +148,12 @@
 
             var userStr = localStorage.getItem("user") || "null";
 
-            api('getDashboardData', [JSON.stringify(usuario), filtros])
+            api('getDashboardEmpresa', [userStr, filtro])
                 .then(function (d) {
                     document.getElementById('kpiPeriodo').innerHTML = '$ ' + d.totalPeriodo.toFixed(2);
                     document.getElementById("kpiQtd").innerHTML = d.qtdVendasPeriodo;
                     document.getElementById("kpiLucro").innerHTML = "$ " + d.lucroPeriodo.toFixed(2);
-                    
+
                     document.getElementById("kajaARS").innerHTML = "$ " + (d.cajaARS || 0).toFixed(2);
                     document.getElementById("kajaUSD").innerHTML = "U$ " + (d.cajaUSD || 0).toFixed(2);
                     document.getElementById("kajaBRL").innerHTML = "R$ " + (d.cajaBRL || 0).toFixed(2);
@@ -160,7 +163,9 @@
                     crearPie("chartMonedas", d.monedas, "Volume por Moeda");
                     crearGrafico("chartDias", d.ventasPorDia, "ARS x Dia");
                 })
-                .getDashboardEmpresa(userStr, filtro);
+                .catch(function (err) {
+                    console.error("Erro ao carregar dashboard:", err);
+                });
         }
 
         function crearGrafico(id, data, title) {

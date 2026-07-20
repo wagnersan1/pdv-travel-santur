@@ -1,6 +1,6 @@
 <!--
     =======================================================================================
-    ARQUIVO DO SISTEMA: funcionarios.html
+    ARQUIVO DO SISTEMA: funcionario.html
     DESCRIÇÃO: Interface de Gestão de Equipe (CRUD de Funcionários/Usuários do Sistema).
     Local onde o administrador gerencia cargos, comissões em percentual (%Venda) e senhas de acesso.
     =======================================================================================
@@ -118,14 +118,14 @@
 
                         html += `
 <tr>
-<td>${f.nome}</td>
-<td>${f.funcao}</td>
-<td>${f.comissao}%</td>
+<td>${escapeHtml(f.nome)}</td>
+<td>${escapeHtml(f.funcao)}</td>
+<td>${escapeHtml(f.comissao)}%</td>
 <td>
 
-<button onclick="editar('${f.id}')">Editar</button>
+<button data-action="editar" data-id="${escapeHtml(f.id)}">Editar</button>
 
-<button onclick="eliminar('${f.id}')">Eliminar</button>
+<button data-action="eliminar" data-id="${escapeHtml(f.id)}">Eliminar</button>
 
 </td>
 </tr>
@@ -136,9 +136,21 @@
                     document.getElementById("lista").innerHTML = html;
 
                 })
-                .getFuncionarios();
+                .catch(function (err) {
+                    document.getElementById("lista").innerHTML =
+                        "<tr><td colspan='4' style='color:#e74c3c;'>Erro ao carregar: " + escapeHtml(err.message) + "</td></tr>";
+                });
 
         }
+
+        // Delegação de evento: evita colocar o id do funcionário dentro de atributos onclick.
+        document.getElementById("lista").addEventListener("click", function (e) {
+            var btn = e.target.closest("[data-action]");
+            if (!btn) return;
+            var id = btn.getAttribute("data-id");
+            if (btn.getAttribute("data-action") === "editar") editar(id);
+            else eliminar(id);
+        });
 
         // =======================================================================================
         // GUARDAR OU EDITAR FUNCIONARIO (Proteção Assíncrona e Spinners)
@@ -177,8 +189,7 @@
                         alert('Erro ao editar: ' + err.message);
                         btn.disabled = false;
                         btn.innerHTML = 'Guardar';
-                    })
-                    .editarFuncionario(data);
+                    });
 
             } else {
                 // Modo Criação
@@ -192,8 +203,7 @@
                         alert('Erro ao criar: ' + err.message);
                         btn.disabled = false;
                         btn.innerHTML = 'Guardar';
-                    })
-                    .addFuncionario(data);
+                    });
             }
         }
 
@@ -213,7 +223,9 @@
 
         }
 
-        cargar();
+        if (protegerPagina('funcionario')) {
+            cargar();
+        }
 
     </script>
 

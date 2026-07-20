@@ -63,7 +63,7 @@
 
         <h2>📊 Dashboard Avançado</h2>
 
-        <div class="user">👤 Carregando...</div>
+        <div class="user" id="userDisplay">👤 Carregando...</div>
 
     </div>
 
@@ -115,6 +115,12 @@
     </div>
 
     <script>
+
+        document.addEventListener("DOMContentLoaded", function () {
+            var user = protegerPagina('painel');
+            if (!user) return;
+            document.getElementById("userDisplay").innerHTML = "👤 " + escapeHtml(user.nome) + " (" + escapeHtml(user.funcao) + ")";
+        });
 
         // carregar charts
         google.charts.load('current', { 'packages': ['corechart'] });
@@ -171,7 +177,7 @@
                 html += `
 <tr>
 <td class="rank">#${i + 1}</td>
-<td>${v.nome}</td>
+<td>${escapeHtml(v.nome)}</td>
 <td>${v.total.toFixed(2)}</td>
 <td>${v.comissao.toFixed(2)}</td>
 </tr>

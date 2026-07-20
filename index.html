@@ -17,34 +17,6 @@
 
     <script src="script.js"></script>
 
-    <script>
-        // 1. VERIFICACIÓN DE LOGIN (DEBE IR PRIMERO)
-        verificarLogin();
-
-        function verificarLogin() {
-            // 1. Obtenemos la URL del servicio (ej: /gs/exec)
-            var BASE_URL = window.location.origin + '/';
-
-            // 2. Obtenemos el objeto 'user' que guardamos en el navegador la última vez.
-            var user = JSON.parse(localStorage.getItem("user"));
-
-            // 3. Verificación: Si NO hay usuario, lo mandamos de vuelta al login.
-            if (!user) {
-                window.location.href = BASE_URL + 'login.html';
-                return; // Detiene la ejecución aquí
-            }
-
-            // 4. Si hay usuario, mostramos su nombre en la barra superior.
-            if (user.nome) {
-                document.getElementById("userNome").innerHTML = user.nome;
-            }
-
-            // 5. Llamamos a la función del servidor para pedir los números (Ventas, Caja, etc.)
-            cargarDashboard();
-        }       
-    </script>
-
-
     <style>
         /* =========================================================
            SECCIÓN DE ESTILOS VISUALES (CSS interno)
@@ -150,31 +122,31 @@
              Esa función carga el HTML correspondiente en la pantalla.
              ========================================================= -->
         <div class="grid">
-            <div class="card" onclick="abrir('servicos')"><i class="fa-solid fa-wrench"></i>
+            <div class="card" data-page="servicos" onclick="abrir('servicos')"><i class="fa-solid fa-wrench"></i>
                 <h3>Serviços</h3>
             </div>
-            <div class="card" onclick="abrir('fornecedores')"><i class="fa-solid fa-handshake"></i>
+            <div class="card" data-page="fornecedores" onclick="abrir('fornecedores')"><i class="fa-solid fa-handshake"></i>
                 <h3>Fornecedores</h3>
             </div>
-            <div class="card" onclick="abrir('funcionarios')"><i class="fa-solid fa-user-tie"></i>
+            <div class="card" data-page="funcionario" onclick="abrir('funcionario')"><i class="fa-solid fa-user-tie"></i>
                 <h3>Funcionarios</h3>
             </div>
-            <div class="card" onclick="abrir('ventas')"><i class="fa-solid fa-cart-shopping"></i>
+            <div class="card" data-page="ventas" onclick="abrir('ventas')"><i class="fa-solid fa-cart-shopping"></i>
                 <h3>Ventas</h3>
             </div>
-            <div class="card" onclick="abrir('caja')"><i class="fa-solid fa-cash-register"></i>
+            <div class="card" data-page="caja" onclick="abrir('caja')"><i class="fa-solid fa-cash-register"></i>
                 <h3>Caja</h3>
             </div>
-            <div class="card" onclick="abrir('clientes')"><i class="fa-solid fa-users"></i>
+            <div class="card" data-page="clientes" onclick="abrir('clientes')"><i class="fa-solid fa-users"></i>
                 <h3>Clientes</h3>
             </div>
-            <div class="card" onclick="abrirReportes()"><i class="fa-solid fa-chart-line"></i>
+            <div class="card" data-page="listaVentas" onclick="abrirReportes()"><i class="fa-solid fa-chart-line"></i>
                 <h3>Reportes</h3>
             </div>
-            <div class="card" onclick="abrir('dashboardEmpresa')"><i class="fa-solid fa-building"></i>
+            <div class="card" data-page="dashboardEmpresa" onclick="abrir('dashboardEmpresa')"><i class="fa-solid fa-building"></i>
                 <h3>Empresa</h3>
             </div>
-            <div class="card" onclick="abrir('painel')"><i class="fa-solid fa-chart-pie"></i>
+            <div class="card" data-page="painel" onclick="abrir('painel')"><i class="fa-solid fa-chart-pie"></i>
                 <h3>Avançado</h3>
             </div>
         </div>
@@ -184,13 +156,33 @@
         // =========================================================
         // LÓGICA DE DIBUJADO DE LA PANTALLA
         // =========================================================
+        var user = null;
 
-        // 1. Mostrar nombre de usuario que trajimos del LocalStorage.
-        if (user && user.nome) {
-            document.getElementById("userNome").innerHTML = user.nome;
+        document.addEventListener("DOMContentLoaded", function () {
+            // 1. Exige login e guarda a página (redireciona se não houver sessão).
+            user = protegerPagina('index');
+            if (!user) return;
+
+            // 2. Mostrar nombre de usuario que trajimos del LocalStorage.
+            document.getElementById("userNome").innerHTML = escapeHtml(user.nome);
+
+            // 3. Esconde os cards do menu que o papel do usuário não pode acessar.
+            aplicarPermissoesMenu(user);
+
+            // 4. Pede ao backend os números de Ventas e Caja.
+            cargarDashboard();
+        });
+
+        function aplicarPermissoesMenu(user) {
+            var permisos = getPermisos(user.funcao);
+            document.querySelectorAll('.card[data-page]').forEach(function (card) {
+                var page = card.getAttribute('data-page');
+                if (permisos.paginas.indexOf(page) === -1) {
+                    card.style.display = "none";
+                }
+            });
         }
 
-        // 2. Función que va a pedirle a Google Sheets los números de Ventas y Caja.
         function cargarDashboard() {
             api('getDashboardData', [JSON.stringify(user), null])
                 .then(function (data) {
@@ -203,22 +195,18 @@
                         document.getElementById("cajaBRL").innerHTML = (data.cajaBRL || 0).toFixed(2);
                     }
                 })
-                .getDashboardData()
+                .catch(function (err) {
+                    console.error("Erro ao carregar dashboard:", err);
+                });
         }
-
-        // Iniciar carga de datos   
-        cargarDashboard();
 
         // =========================================================
         // CONTROLE DE ACESSO: REPORTES
         // =========================================================
-        // Só ADMIN, GERENTE e CEO podem ver o Histórico de Vendas.
         function abrirReportes() {
-            var u = JSON.parse(localStorage.getItem("user") || "null");
-            if (!u) { abrir('login'); return; }
-            var rolesPermitidos = ["ADMIN", "GERENTE", "CEO"];
-            if (rolesPermitidos.indexOf((u.funcao || "").toUpperCase()) === -1) {
-                alert("⛔ Acesso Negado\n\nApenas ADMIN, GERENTE e CEO podem acessar os Reportes.");
+            var permisos = getPermisos(user && user.funcao);
+            if (permisos.paginas.indexOf('listaVentas') === -1) {
+                alert("⛔ Acesso Negado\n\nVocê não tem permissão para acessar os Reportes.");
                 return;
             }
             abrir('listaVentas');

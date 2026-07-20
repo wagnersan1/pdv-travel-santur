@@ -287,11 +287,11 @@
     var _dadosServicos = [];
 
     function inicializar() {
-      var u = JSON.parse(localStorage.getItem("user") || "null");
-      if (!u) { abrir('login'); return; }
+      var u = protegerPagina('servicos');
+      if (!u) return;
       _user = u;
 
-      document.getElementById("userDisplay").innerHTML = "👤 " + u.nome + " (" + u.funcao + ")";
+      document.getElementById("userDisplay").innerHTML = "👤 " + escapeHtml(u.nome) + " (" + escapeHtml(u.funcao) + ")";
 
       var f = (u.funcao || "").toUpperCase();
       if (f === "ADMIN" || f === "GERENTE" || f === "CEO") {
@@ -315,36 +315,44 @@
           }
 
           dados.forEach(function (s, index) {
-            var desc = (s.descricao || "").length > 40 ? s.descricao.substring(0, 40) + "..." : (s.descricao || "—");
+            var descRaw = s.descricao || "";
+            var desc = descRaw.length > 40 ? descRaw.substring(0, 40) + "..." : (descRaw || "—");
             var status = (s.ativo || "SI").toUpperCase();
             var badge = status === "SI" ? "badge-si" : "badge-no";
 
             html += "<tr>" +
-              "<td>" + (s.id || index + 1) + "</td>" +
-              "<td style='text-align:left; font-weight:bold;'>" + (s.nome || "S/N") + "</td>" +
-              "<td>" + (s.categoria || "—") + "</td>" +
+              "<td>" + escapeHtml(s.id || index + 1) + "</td>" +
+              "<td style='text-align:left; font-weight:bold;'>" + escapeHtml(s.nome || "S/N") + "</td>" +
+              "<td>" + escapeHtml(s.categoria || "—") + "</td>" +
               "<td>" + fN(s.precoAdulto) + " / " + fN(s.precoCrianca) + " / " + fN(s.precoBebe) + "</td>" +
-              "<td><b>" + (s.moeda || "$") + "</b></td>" +
+              "<td><b>" + escapeHtml(s.moeda || "$") + "</b></td>" +
               "<td>" + fN(s.custo) + " / " + fN(s.custoMenor) + "</td>" +
-              "<td>" + (s.fornecedor || "—") + "</td>" +
-              "<td>" + (s.responsavel || "—") + "</td>" +
-              "<td><span class='badge " + badge + "'>" + status + "</span></td>" +
-              "<td style='text-align:left; font-size:11px;' title='" + (s.descricao || "") + "'>" + desc + "</td>" +
+              "<td>" + escapeHtml(s.fornecedor || "—") + "</td>" +
+              "<td>" + escapeHtml(s.responsavel || "—") + "</td>" +
+              "<td><span class='badge " + badge + "'>" + escapeHtml(status) + "</span></td>" +
+              "<td style='text-align:left; font-size:11px;' title='" + escapeHtml(descRaw) + "'>" + escapeHtml(desc) + "</td>" +
               "<td>" +
               "<div class='actions-btns'>" +
-              "<button class='btn-edit' onclick='abrirEdicao(" + index + ")' title='Editar'><i class='fa-solid fa-pen-to-square'></i> ✎</button>" +
-              "<button class='btn-del' onclick='excluirServico(" + (s.id) + ")' title='Excluir'><i class='fa-solid fa-trash'></i> ✖</button>" +
+              "<button class='btn-edit' data-action='editar' data-index='" + index + "' title='Editar'><i class='fa-solid fa-pen-to-square'></i> ✎</button>" +
+              "<button class='btn-del' data-action='excluir' data-id='" + escapeHtml(s.id) + "' title='Excluir'><i class='fa-solid fa-trash'></i> ✖</button>" +
               "</div>" +
               "</td>" +
               "</tr>";
           });
           document.getElementById("listaServicos").innerHTML = html;
         })
-        .withFailureHandler(function (err) {
-          document.getElementById("listaServicos").innerHTML = '<tr><td colspan="11" style="color:red; padding:20px;">❌ Erro ao carregar: ' + err.message + '</td></tr>';
-        })
-        .getServicos();
+        .catch(function (err) {
+          document.getElementById("listaServicos").innerHTML = '<tr><td colspan="11" style="color:red; padding:20px;">❌ Erro ao carregar: ' + escapeHtml(err.message) + '</td></tr>';
+        });
     }
+
+    // Delegação de evento: evita colocar id/índice dentro de atributos onclick.
+    document.getElementById("listaServicos").addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-action]");
+      if (!btn) return;
+      if (btn.getAttribute("data-action") === "editar") abrirEdicao(Number(btn.getAttribute("data-index")));
+      else excluirServico(btn.getAttribute("data-id"));
+    });
 
     function fN(val) {
       if (val === undefined || val === null || val === "") return "0";
@@ -406,10 +414,9 @@
         ativo: document.getElementById("s_ativo").value
       };
 
-      var funcaoBackend = id ? "editarServico" : "guardarNovoServico";
       var args = id ? [id, dados, _user] : [dados, _user];
 
-      api(id ? 'editarServico' : 'guardarNovoServico', id ? [id, d, _user] : [d, _user])
+      api(id ? 'editarServico' : 'guardarNovoServico', args)
         .then(function (res) {
           alert(id ? 'Serviço atualizado!' : 'Serviço cadastrado!');
           fecharModal();
@@ -421,7 +428,7 @@
           alert('Erro: ' + err.message);
           btn.innerHTML = "Salvar Serviço";
           btn.disabled = false;
-        })[funcaoBackend].apply(null, args);
+        });
     }
 
     function excluirServico(id) {

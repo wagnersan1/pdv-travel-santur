@@ -170,13 +170,13 @@
                         data.forEach(function (c) {
                             html += `
                                 <tr>
-                                    <td><b>${c.nome || '-'}</b></td>
-                                    <td>${c.tipo_doc || ''} ${c.documento || '-'}</td>
-                                    <td>${c.telefone || '-'}</td>
-                                    <td>${c.hotel || ''} <span style="color:#7f8c8d; font-size:12px;">${c.quarto ? '(Q: '+c.quarto+')' : ''}</span></td>
+                                    <td><b>${escapeHtml(c.nome || '-')}</b></td>
+                                    <td>${escapeHtml(c.tipo_doc || '')} ${escapeHtml(c.documento || '-')}</td>
+                                    <td>${escapeHtml(c.telefone || '-')}</td>
+                                    <td>${escapeHtml(c.hotel || '')} <span style="color:#7f8c8d; font-size:12px;">${c.quarto ? '(Q: ' + escapeHtml(c.quarto) + ')' : ''}</span></td>
                                     <td class="action-btns">
-                                        <button class="btn-sm btn-edit" onclick="editar('${c.id}')">✏️ Editar</button>
-                                        <button class="btn-sm btn-delete" onclick="eliminar('${c.id}')">🗑️ Apagar</button>
+                                        <button class="btn-sm btn-edit" data-action="editar" data-id="${escapeHtml(c.id)}">✏️ Editar</button>
+                                        <button class="btn-sm btn-delete" data-action="eliminar" data-id="${escapeHtml(c.id)}">🗑️ Apagar</button>
                                     </td>
                                 </tr>
                             `;
@@ -184,8 +184,20 @@
                     }
                     document.getElementById("lista").innerHTML = html;
                 })
-                .getClientes();
+                .catch(function (err) {
+                    document.getElementById("lista").innerHTML =
+                        "<tr><td colspan='5' style='text-align:center;color:#e74c3c;'>Erro ao carregar clientes: " + escapeHtml(err.message) + "</td></tr>";
+                });
         }
+
+        // Delegação de evento: evita colocar o id do registro dentro de atributos onclick.
+        document.getElementById("lista").addEventListener("click", function (e) {
+            var btn = e.target.closest("[data-action]");
+            if (!btn) return;
+            var id = btn.getAttribute("data-id");
+            if (btn.getAttribute("data-action") === "editar") editar(id);
+            else eliminar(id);
+        });
 
         function guardar() {
             var btn = document.getElementById("btn_guardar");
@@ -224,8 +236,7 @@
                         alert('Erro ao editar: ' + err.message);
                         btn.disabled = false;
                         btn.innerHTML = '💾 GUARDAR CLIENTE';
-                    })
-                    .editarCliente(data);
+                    });
             } else {
                 // Modo Criação
                 api('addCliente', [data])
@@ -237,8 +248,7 @@
                         alert('Erro ao criar: ' + err.message);
                         btn.disabled = false;
                         btn.innerHTML = '💾 GUARDAR CLIENTE';
-                    })
-                    .addCliente(data);
+                    });
             }
         }
 
@@ -286,8 +296,10 @@
             btn.innerHTML = '💾 GUARDAR CLIENTE';
         }
 
-        // Carrega inicial no carregamento da página
-        cargar();
+        // Carrega inicial no carregamento da página (após confirmar login e permissão)
+        if (protegerPagina('clientes')) {
+            cargar();
+        }
     </script>
 </body>
 </html>

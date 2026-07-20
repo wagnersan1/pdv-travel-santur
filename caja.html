@@ -1,199 +1,198 @@
 <!--
     =======================================================================================
-    ARQUIVO DO SISTEMA: painel.html
-    DESCRIÇÃO: Dashboard Avançado de Desempenho (Painel do Administrador/Gerente).
-    Gera um gráfico do Google Charts e uma tabela de ranking mostrando os Vendedores que mais faturaram,
-    junto com suas numerações e comissões consolidadas via getDashboardVendedores().
+    ARQUIVO DO SISTEMA: caja.html
+    DESCRIÇÃO: Módulo de Caixa. Mostra o saldo atual em ARS/USD/BRL (getUltimoSaldo)
+    e permite registrar entradas/saídas manuais de caixa (registrarMovimiento).
     =======================================================================================
 -->
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 
 <head>
-
+    <meta charset="UTF-8">
+    <title>Caixa - PDV Turismo</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-
     <link rel="stylesheet" href="style.css">
-
     <script src="script.js"></script>
 
-    <script src="https://www.gstatic.com/charts/loader.js"></script>
-
     <style>
-        .chart-box {
-
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .card-info {
             background: white;
             padding: 20px;
             border-radius: 10px;
-            margin-bottom: 20px;
             box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
-
         }
-
-        .table {
-
-            width: 100%;
+        .card-info h3 {
+            margin: 0;
+            font-size: 16px;
+            color: #555;
+        }
+        .card-info .value {
+            font-size: 24px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+        .movimentos-lista {
             background: white;
             border-radius: 10px;
-            overflow: hidden;
-
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+            padding: 15px 20px;
+            margin-top: 20px;
         }
-
-        .table th,
-        .table td {
-
-            padding: 12px;
+        .movimento-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
             border-bottom: 1px solid #eee;
-            text-align: left;
-
-        }
-
-        .rank {
-
-            font-weight: bold;
-            color: #27ae60;
-
+            font-size: 14px;
         }
     </style>
-
 </head>
 
 <body>
 
     <div class="header">
-
-        <h2>📊 Dashboard Avançado</h2>
-
-        <div class="user">👤 Admin</div>
-
+        <h2>💰 Caixa</h2>
+        <div class="user" id="userDisplay">👤 Carregando...</div>
     </div>
 
     <div class="container">
-
         <div style="text-align: left; margin-bottom: 20px;">
             <button type="button" onclick="abrir('index')" style="background-color: #34495e; color: white; padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; width: auto; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
                 ⬅️ Voltar ao Dashboard
             </button>
         </div>
 
-        <!-- GRAFICO -->
-        <div class="chart-box">
-
-            <h3>Ventas por vendedor</h3>
-
-            <div id="graficoVendedores" style="height:400px;"></div>
-
+        <!-- SALDO ATUAL -->
+        <div class="dashboard">
+            <div class="card-info">
+                <h3>Saldo ARS</h3>
+                <div class="value" style="color:#27ae60;" id="saldoARS">...</div>
+            </div>
+            <div class="card-info">
+                <h3>Saldo USD</h3>
+                <div class="value" style="color:#2980b9;" id="saldoUSD">...</div>
+            </div>
+            <div class="card-info">
+                <h3>Saldo BRL</h3>
+                <div class="value" style="color:#8e44ad;" id="saldoBRL">...</div>
+            </div>
         </div>
 
-        <!-- TABELA -->
-        <div class="chart-box">
+        <!-- REGISTRAR MOVIMENTO -->
+        <div class="form-box">
+            <h3 style="margin-top:0; color:#2c3e50;">➕ Registrar Movimento de Caixa</h3>
 
-            <h3>Ranking de vendedores</h3>
+            <label for="mov_moeda">Moeda</label>
+            <select id="mov_moeda" title="Selecione a Moeda">
+                <option value="ARS">Peso Argentino (ARS)</option>
+                <option value="USD">Dólar (USD)</option>
+                <option value="BRL">Real (BRL)</option>
+            </select>
 
-            <table class="table">
+            <label for="mov_tipo">Tipo de Movimento</label>
+            <select id="mov_tipo" title="Selecione o Tipo">
+                <option value="ENTRADA">Entrada (dinheiro entrando no caixa)</option>
+                <option value="SAIDA">Saída (dinheiro saindo do caixa)</option>
+            </select>
 
-                <thead>
+            <label for="mov_valor">Valor</label>
+            <input type="number" id="mov_valor" step="0.01" min="0" placeholder="0.00" title="Valor do movimento">
 
-                    <tr>
+            <label for="mov_descricao">Descrição</label>
+            <input type="text" id="mov_descricao" placeholder="Ex: Troco inicial, retirada para depósito..." title="Descrição do movimento">
 
-                        <th>Rank</th>
-                        <th>Vendedor</th>
-                        <th>Total vendido (ARS)</th>
-                        <th>Comisión</th>
+            <button id="btn_registrar" onclick="registrarMovimento()">Registrar Movimento</button>
 
-                    </tr>
-
-                </thead>
-
-                <tbody id="tablaVendedores">
-
-                </tbody>
-
-            </table>
-
+            <div class="result-view" id="resultado"></div>
         </div>
-
     </div>
 
     <script>
-        // =======================================================================================
-        // LÓGICA DEL PANEL AVANZADO (GRÁFICOS Y RANKING)
-        // =======================================================================================
+        var _user = null;
 
-        // 1. Cargar la librería de Google Charts (la magia que dibuja las barritas de colores).
-        google.charts.load('current', { 'packages': ['corechart'] });
+        document.addEventListener("DOMContentLoaded", function () {
+            _user = protegerPagina('caja');
+            if (!_user) return;
 
-        // 2. Traer la información financiera de cada vendedor desde la Planilla (getDashboardVendedores).
-        function cargarDashboard() {
+            document.getElementById("userDisplay").innerHTML = "👤 " + escapeHtml(_user.nome) + " (" + escapeHtml(_user.funcao) + ")";
+            carregarSaldo();
+        });
 
-            api('getDashboardVendedores', [])
+        function carregarSaldo() {
+            api('getUltimoSaldo', [])
                 .then(function (data) {
+                    data = data || {};
+                    // Aceita tanto {cajaARS,cajaUSD,cajaBRL} (mesmo formato do dashboard)
+                    // quanto {ARS,USD,BRL}, dependendo do que o backend devolver.
+                    var ars = data.cajaARS !== undefined ? data.cajaARS : data.ARS;
+                    var usd = data.cajaUSD !== undefined ? data.cajaUSD : data.USD;
+                    var brl = data.cajaBRL !== undefined ? data.cajaBRL : data.BRL;
 
-                    crearGrafico(data);
-                    crearTabla(data);
-
+                    document.getElementById("saldoARS").innerHTML = "$ " + Number(ars || 0).toFixed(2);
+                    document.getElementById("saldoUSD").innerHTML = "U$ " + Number(usd || 0).toFixed(2);
+                    document.getElementById("saldoBRL").innerHTML = "R$ " + Number(brl || 0).toFixed(2);
+                })
+                .catch(function (err) {
+                    document.getElementById("saldoARS").innerHTML = "—";
+                    document.getElementById("saldoUSD").innerHTML = "—";
+                    document.getElementById("saldoBRL").innerHTML = "—";
+                    console.error("Erro ao carregar saldo:", err);
                 });
-
         }
 
-        // 3. Crear el gráfico de barras.
-        function crearGrafico(data) {
+        function registrarMovimento() {
+            var moeda = document.getElementById("mov_moeda").value;
+            var tipo = document.getElementById("mov_tipo").value;
+            var valor = Number(document.getElementById("mov_valor").value) || 0;
+            var descricao = document.getElementById("mov_descricao").value.trim();
 
-            var chartData = new google.visualization.DataTable();
+            if (valor <= 0) {
+                alert("Informe um valor maior que zero.");
+                return;
+            }
+            if (!descricao) {
+                alert("Descreva o motivo do movimento.");
+                return;
+            }
 
-            chartData.addColumn('string', 'Vendedor');
-            chartData.addColumn('number', 'Ventas');
+            var btn = document.getElementById("btn_registrar");
+            btn.disabled = true;
+            btn.innerHTML = '<div class="spinner"></div> Registrando...';
 
-            data.forEach(function (v) {
-
-                chartData.addRow([v.nome, v.total]);
-
-            });
-
-            var options = {
-
-                title: 'Ventas por vendedor',
-                legend: { position: 'bottom' }
-
+            var d = {
+                moeda: moeda,
+                tipo: tipo,
+                valor: valor,
+                descricao: descricao,
+                usuario: _user.nome,
+                data: new Date().toISOString()
             };
 
-            var chart =
-                new google.visualization.ColumnChart(
-                    document.getElementById('graficoVendedores')
-                );
-
-            chart.draw(chartData, options);
-
+            api('registrarMovimiento', [d])
+                .then(function () {
+                    document.getElementById("resultado").innerHTML =
+                        '<span style="color:#27ae60;">✅ Movimento registrado com sucesso!</span>';
+                    document.getElementById("mov_valor").value = "";
+                    document.getElementById("mov_descricao").value = "";
+                    btn.disabled = false;
+                    btn.innerHTML = 'Registrar Movimento';
+                    carregarSaldo();
+                })
+                .catch(function (err) {
+                    document.getElementById("resultado").innerHTML =
+                        '<span style="color:#e74c3c;">❌ Erro: ' + escapeHtml(err.message) + '</span>';
+                    btn.disabled = false;
+                    btn.innerHTML = 'Registrar Movimento';
+                });
         }
-
-        // 4. Crear la tablita de Ranking (quién vendió más va arriba).
-        function crearTabla(data) {
-
-            data.sort((a, b) => b.total - a.total);
-
-            var html = "";
-
-            data.forEach(function (v, i) {
-
-                html += `
-<tr>
-<td class="rank">#${i + 1}</td>
-<td>${v.nome}</td>
-<td>${v.total.toFixed(2)}</td>
-<td>${v.comissao.toFixed(2)}</td>
-</tr>
-`;
-
-            });
-
-            document.getElementById("tablaVendedores").innerHTML = html;
-
-        }
-
-        google.charts.setOnLoadCallback(cargarDashboard);
-
     </script>
 
 </body>
-
 </html>
