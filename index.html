@@ -174,7 +174,7 @@
         });
 
         function aplicarPermissoesMenu(user) {
-            var permisos = getPermisos(user.funcao);
+            var permisos = getPermisos(user.funcao, user.permissoes);
             document.querySelectorAll('.card[data-page]').forEach(function (card) {
                 var page = card.getAttribute('data-page');
                 if (permisos.paginas.indexOf(page) === -1) {
@@ -204,7 +204,7 @@
         // CONTROLE DE ACESSO: REPORTES
         // =========================================================
         function abrirReportes() {
-            var permisos = getPermisos(user && user.funcao);
+            var permisos = getPermisos(user && user.funcao, user && user.permissoes);
             if (permisos.paginas.indexOf('listaVentas') === -1) {
                 alert("⛔ Acesso Negado\n\nVocê não tem permissão para acessar os Reportes.");
                 return;

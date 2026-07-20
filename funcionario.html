@@ -40,6 +40,44 @@
             padding: 5px 10px;
             margin: 2px;
         }
+
+        .permissoes-box {
+            margin-top: 15px;
+            padding: 12px;
+            background: #f7f9fa;
+            border: 1px solid #e0e4e7;
+            border-radius: 8px;
+        }
+
+        .permissoes-box legend {
+            font-weight: bold;
+            color: #555;
+            padding: 0 5px;
+        }
+
+        .permissoes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 6px 15px;
+        }
+
+        .permissoes-grid label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .permissoes-grid label.bloqueada {
+            color: #999;
+            cursor: default;
+        }
+
+        .permissoes-grid input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+        }
     </style>
 
 </head>
@@ -62,9 +100,9 @@
 
             <input id="nome" placeholder="Nombre">
 
-            <input id="chave" placeholder="Clave acceso">
+            <input id="chave" placeholder="Clave acceso (deixe em branco para manter)">
 
-            <input id="funcao" placeholder="Función">
+            <select id="funcao" title="Función" aria-label="Función"></select>
 
             <input id="telefone" placeholder="Teléfono">
 
@@ -74,13 +112,19 @@
 
             <input id="salario" placeholder="Salario">
 
-            <select id="ativo">
+            <select id="ativo" title="Estado" aria-label="Estado">
                 <option value="SI">Activo</option>
                 <option value="NO">Inactivo</option>
             </select>
 
+            <fieldset class="permissoes-box">
+                <legend>Permissões extras (além das já incluídas pela função)</legend>
+                <div class="permissoes-grid" id="permissoesGrid"></div>
+            </fieldset>
+
             <!-- Botão com proteção anti-duplicação -->
-            <button id="btn_guardar" onclick="guardar()">Guardar</button>
+            <button type="button" id="btn_guardar" onclick="guardar()">Guardar</button>
+            <button type="button" id="btn_cancelar" onclick="cancelarEdicao()" style="display:none;">Cancelar edição</button>
 
         </div>
 
@@ -106,12 +150,75 @@
     <script>
 
         var editId = null;
+        var usuarioAtual = null;
+        var funcionariosCache = [];
+        var permissoesExtraAtuais = []; // permissões extras do funcionário em edição (ou novo)
+
+        // Preenche o <select> de Función com os papéis válidos do sistema (FUNCOES_SISTEMA em script.js).
+        function popularSelectFuncao() {
+            funcao.innerHTML = FUNCOES_SISTEMA.map(function (f) {
+                return '<option value="' + f + '">' + f + '</option>';
+            }).join('');
+        }
+
+        /**
+         * Desenha os checkboxes de permissões extras. Páginas já incluídas pela
+         * função escolhida aparecem marcadas e bloqueadas (não fazem parte do
+         * PERMISION salvo); as demais podem ser marcadas manualmente pelo
+         * Admin/Gerente/SEO para liberar acesso extra a este funcionário.
+         */
+        function renderPermissoesGrid() {
+            var permisosFuncao = getPermisos(funcao.value);
+            var grid = document.getElementById("permissoesGrid");
+            grid.innerHTML = PAGINAS_SISTEMA.map(function (p) {
+                var incluida = permisosFuncao.paginas.indexOf(p.key) !== -1;
+                var marcada = incluida || permissoesExtraAtuais.indexOf(p.key) !== -1;
+                return '<label class="' + (incluida ? 'bloqueada' : '') + '">' +
+                    '<input type="checkbox" value="' + p.key + '"' +
+                    (marcada ? ' checked' : '') + (incluida ? ' disabled' : '') + '>' +
+                    escapeHtml(p.label) + (incluida ? ' (já incluída na função)' : '') +
+                    '</label>';
+            }).join('');
+        }
+
+        // Ao trocar a função no formulário, preserva as extras já marcadas e re-renderiza o grid.
+        funcao.addEventListener("change", function () {
+            permissoesExtraAtuais = coletarPermissoesExtras();
+            renderPermissoesGrid();
+        });
+
+        function coletarPermissoesExtras() {
+            return Array.prototype.slice.call(document.getElementById("permissoesGrid").querySelectorAll("input:not(:disabled)"))
+                .filter(function (cb) { return cb.checked; })
+                .map(function (cb) { return cb.value; });
+        }
+
+        function resetForm() {
+            editId = null;
+            permissoesExtraAtuais = [];
+            nome.value = "";
+            chave.value = "";
+            funcao.value = "VENDEDOR";
+            telefone.value = "";
+            email.value = "";
+            comissao.value = "";
+            salario.value = "";
+            ativo.value = "SI";
+            renderPermissoesGrid();
+            document.getElementById("btn_guardar").innerHTML = "Guardar";
+            document.getElementById("btn_cancelar").style.display = "none";
+        }
+
+        function cancelarEdicao() {
+            resetForm();
+        }
 
         function cargar() {
 
             api('getFuncionarios', [])
                 .then(function (data) {
 
+                    funcionariosCache = data;
                     var html = "";
 
                     data.forEach(function (f) {
@@ -172,17 +279,17 @@
                 email: email.value,
                 comissao: comissao.value,
                 salario: salario.value,
-                ativo: ativo.value
+                ativo: ativo.value,
+                permissoes: coletarPermissoesExtras()
 
             };
 
             if (editId) {
                 // Modo Edição
-                api('editarFuncionario', [data])
+                api('editarFuncionario', [data, usuarioAtual])
                     .then(() => {
-                        editId = null;
                         btn.disabled = false;
-                        btn.innerHTML = 'Guardar';
+                        resetForm();
                         cargar();
                     })
                     .catch((err) => {
@@ -193,10 +300,10 @@
 
             } else {
                 // Modo Criação
-                api('addFuncionario', [data])
+                api('addFuncionario', [data, usuarioAtual])
                     .then(() => {
                         btn.disabled = false;
-                        btn.innerHTML = 'Guardar';
+                        resetForm();
                         cargar();
                     })
                     .catch((err) => {
@@ -207,23 +314,45 @@
             }
         }
 
+        // Preenche o formulário com os dados atuais do funcionário para edição
+        // (a chave de acesso fica em branco: se não for redigitada, o backend preserva a atual).
         function editar(id) {
+            var f = funcionariosCache.find(function (x) { return String(x.id) === String(id); });
+            if (!f) return;
 
             editId = id;
+            nome.value = f.nome || "";
+            chave.value = "";
+            funcao.value = String(f.funcao || "").toUpperCase().replace("ESTERNO", "EXTERNO");
+            telefone.value = f.telefone || "";
+            email.value = f.email || "";
+            comissao.value = f.comissao || "";
+            salario.value = f.salario || "";
+            ativo.value = (f.ativo || "SI").toUpperCase() === "NO" ? "NO" : "SI";
+            permissoesExtraAtuais = f.permissoes || [];
+            renderPermissoesGrid();
 
+            document.getElementById("btn_guardar").innerHTML = "Salvar edição";
+            document.getElementById("btn_cancelar").style.display = "inline-block";
+            document.querySelector(".form").scrollIntoView({ behavior: "smooth" });
         }
 
         function eliminar(id) {
 
             if (confirm("Eliminar?")) {
 
-                api('deletarFuncionario', [id]).then(() => cargar());
+                api('deletarFuncionario', [id, usuarioAtual])
+                    .then(() => cargar())
+                    .catch((err) => alert('Erro ao eliminar: ' + err.message));
 
             }
 
         }
 
-        if (protegerPagina('funcionario')) {
+        usuarioAtual = protegerPagina('funcionario');
+        if (usuarioAtual) {
+            popularSelectFuncao();
+            resetForm();
             cargar();
         }
 

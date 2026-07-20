@@ -108,12 +108,40 @@ function api(fn, args) {
     });
 }
 
-function getPermisos(funcao) {
-    var TUDO = ['index', 'ventas', 'clientes', 'caja', 'fatura', 'servicos', 'fornecedores', 'funcionario', 'dashboard', 'dashboardEmpresa', 'listaVentas', 'painel'];
+/**
+ * Lista única de páginas do sistema (chave usada em protegerPagina() e rótulo
+ * amigável para a UI de permissões em funcionario.html).
+ */
+var PAGINAS_SISTEMA = [
+    { key: 'index',            label: 'Dashboard (Início)' },
+    { key: 'ventas',           label: 'Ventas' },
+    { key: 'clientes',         label: 'Clientes' },
+    { key: 'caja',             label: 'Caja' },
+    { key: 'fatura',           label: 'Fatura' },
+    { key: 'servicos',         label: 'Serviços' },
+    { key: 'fornecedores',     label: 'Fornecedores' },
+    { key: 'funcionario',      label: 'Funcionarios' },
+    { key: 'dashboard',        label: 'Dashboard Vendedor' },
+    { key: 'dashboardEmpresa', label: 'Dashboard Empresa' },
+    { key: 'listaVentas',      label: 'Reportes (Histórico)' },
+    { key: 'painel',           label: 'Painel Avançado' }
+];
+
+/** Papéis/funções válidos no sistema (usado no <select> de funcionario.html). */
+var FUNCOES_SISTEMA = ['ADMIN', 'SEO', 'GERENTE', 'PROMOTOR', 'PROMOTOR EXTERNO', 'VENDEDOR', 'CAJA'];
+
+/**
+ * Permissões por papel (padrão do sistema) mescladas com permissões extras
+ * concedidas individualmente a um funcionário (ex.: um VENDEDOR que também
+ * pode acessar "caja"). `extra` vem de user.permissoes (gravado na aba
+ * FUNCIONARIOS, coluna PERMISION, e devolvido pelo login/getFuncionarios).
+ */
+function getPermisos(funcao, extra) {
+    var TUDO = PAGINAS_SISTEMA.map(function (p) { return p.key; });
     var permisos = {
         ADMIN:    { paginas: TUDO, acciones: ['crear', 'editar', 'eliminar', 'ver'] },
         SEO:      { paginas: TUDO, acciones: ['crear', 'editar', 'eliminar', 'ver'] },
-        GERENTE:  { paginas: ['index', 'ventas', 'clientes', 'caja', 'fatura', 'servicos', 'fornecedores', 'dashboard', 'dashboardEmpresa', 'listaVentas', 'painel'], acciones: ['crear', 'editar', 'ver'] },
+        GERENTE:  { paginas: ['index', 'ventas', 'clientes', 'caja', 'fatura', 'servicos', 'fornecedores', 'funcionario', 'dashboard', 'dashboardEmpresa', 'listaVentas', 'painel'], acciones: ['crear', 'editar', 'ver'] },
         PROMOTOR: { paginas: ['index', 'ventas', 'clientes', 'fatura', 'listaVentas'], acciones: ['crear', 'ver'] },
         VENDEDOR: { paginas: ['index', 'ventas', 'clientes', 'fatura', 'listaVentas'], acciones: ['crear', 'ver'] },
         CAJA:     { paginas: ['index', 'caja'], acciones: ['crear', 'ver'] },
@@ -122,7 +150,16 @@ function getPermisos(funcao) {
     };
     // Aceita "Esterno" e "Externo" como o mesmo papel (grafias variam na planilha).
     var chave = (funcao || '').toUpperCase().replace('ESTERNO', 'EXTERNO');
-    return permisos[chave] || { paginas: [], acciones: [] };
+    var base = permisos[chave] || { paginas: [], acciones: [] };
+
+    if (extra && extra.length) {
+        var paginas = base.paginas.slice();
+        extra.forEach(function (p) {
+            if (paginas.indexOf(p) === -1) paginas.push(p);
+        });
+        return { paginas: paginas, acciones: base.acciones };
+    }
+    return base;
 }
 
 function logout() {
@@ -153,7 +190,7 @@ function protegerPagina(pageKey) {
     var user = verificarLogin();
     if (!user) return null;
 
-    var permisos = getPermisos(user.funcao);
+    var permisos = getPermisos(user.funcao, user.permissoes);
     if (permisos.paginas.indexOf(pageKey) === -1) {
         alert('⛔ Acesso Negado\n\nVocê não tem permissão para acessar esta página.');
         window.location.href = BASE_URL + 'index.html';
