@@ -299,6 +299,13 @@
       <form id="formServico" onsubmit="event.preventDefault(); salvarServico();">
         <input type="hidden" id="s_id">
 
+        <div class="form-group" style="background:#eef6ff; padding:12px; border-radius:8px; margin-bottom:5px;">
+          <label>🌐 Preencher a partir do Catálogo (opcional)</label>
+          <select id="s_from_catalogo" onchange="preencherDoCatalogo(this.value)">
+            <option value="">— Selecione um item do catálogo —</option>
+          </select>
+        </div>
+
         <div style="display:flex; gap:10px;">
           <div class="form-group" style="flex:2;">
             <label>Nome do Serviço</label>
@@ -360,6 +367,7 @@
   <script>
     var _user = null;
     var _dadosServicos = [];
+    var _catalogoItens = [];
 
     function inicializar() {
       var u = protegerPagina('servicos');
@@ -381,6 +389,9 @@
       var grid = document.getElementById("catalogoGrid");
       getCatalogo()
         .then(function (itens) {
+          _catalogoItens = itens || [];
+          popularSeletorCatalogo(_catalogoItens);
+
           if (!itens || itens.length === 0) {
             grid.innerHTML = '<p style="color:#888;">Nenhum item publicado no catálogo ainda.</p>';
             return;
@@ -405,6 +416,49 @@
         .catch(function (err) {
           grid.innerHTML = '<p style="color:#e74c3c;">❌ Catálogo indisponível no momento: ' + escapeHtml(err.message) + '</p>';
         });
+    }
+
+    // Popula o <select> do modal "Novo Serviço" com os itens do catálogo.
+    function popularSeletorCatalogo(itens) {
+      var sel = document.getElementById("s_from_catalogo");
+      var html = '<option value="">— Selecione um item do catálogo —</option>';
+      (itens || []).forEach(function (it) {
+        html += '<option value="' + escapeHtml(it.destination_id) + '">' + escapeHtml(it.name) + '</option>';
+      });
+      sel.innerHTML = html;
+    }
+
+    // Converte o código de moeda do catálogo (ISO: ARS/USD/BRL) pro símbolo usado no PDV ($/U$D/R$).
+    function moedaCatalogoParaPdv(codigo) {
+      var mapa = { ARS: '$', USD: 'U$D', BRL: 'R$' };
+      return mapa[String(codigo || '').toUpperCase()] || '$';
+    }
+
+    // Preenche o formulário de "Novo Serviço" com os dados do item escolhido no catálogo.
+    function preencherDoCatalogo(destinationId) {
+      if (!destinationId) return;
+      var it = _catalogoItens.find(function (i) { return i.destination_id === destinationId; });
+      if (!it) return;
+
+      document.getElementById("s_nome").value = it.name || "";
+      document.getElementById("s_categoria").value = it.category || "";
+      document.getElementById("s_descricao").value = it.description || "";
+      document.getElementById("s_preco_ad").value = it.price_value || 0;
+      document.getElementById("s_moeda").value = moedaCatalogoParaPdv(it.price_currency);
+      document.getElementById("s_forn").value = it.brand || "";
+      document.getElementById("s_tel").value = "";
+
+      // Faixas etárias do catálogo (ex: "Chicos 0-3", "Chicos 4-12") não têm rótulo fixo,
+      // então usamos o número inicial do rótulo pra decidir qual é bebê (mais novo) e qual é criança.
+      var faixas = (it.ageRangesExisting || []).map(function (r) {
+        var m = String(r.label || "").match(/(\d+)/);
+        return { idade: m ? Number(m[1]) : 999, preco: parseFloat(r.price) || 0 };
+      }).sort(function (a, b) { return a.idade - b.idade; });
+
+      document.getElementById("s_preco_bb").value = faixas[0] ? faixas[0].preco : 0;
+      document.getElementById("s_preco_cr").value = faixas[1] ? faixas[1].preco : (faixas[0] ? faixas[0].preco : 0);
+
+      alert("Campos preenchidos a partir do catálogo. Confira preços/faixas etárias e o Custo antes de salvar — o catálogo não tem custo cadastrado.");
     }
 
     function carregar() {
