@@ -12,7 +12,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="style.css">
-  <script src="script.js?v=5"></script>
+  <script src="script.js?v=6"></script>
 </head>
 
 <body>
@@ -472,6 +472,7 @@
         <label>Mensagem (pode editar antes de enviar)</label>
         <textarea id="envTexto" rows="14"></textarea>
       </div>
+      <button type="button" class="btn-salvar" id="btnWaBusiness" style="margin-top:0; margin-bottom:10px; background:#075e54;">💬 Enviar pelo WhatsApp Business (carrossel com foto e preço)</button>
       <div style="display:flex; gap:10px;">
         <button type="button" class="btn-salvar btn-whatsapp" id="btnCompartilhar" style="margin-top:0;">🖼️ Enviar com fotos</button>
         <button type="button" class="btn-salvar btn-whatsapp" id="btnWhats" style="margin-top:0; background:#128c7e;">📲 Só texto (WhatsApp)</button>
@@ -479,6 +480,9 @@
       </div>
       <small style="color:#7f8c8d;">"Enviar com fotos" abre o compartilhar do Windows/celular: escolha WhatsApp e o contato. Só vão preços de venda; custos e fornecedor não entram.</small>
       <div id="envAviso" style="display:none; margin-top:8px; font-size:13px; color:#c0392b;"></div>
+      <div id="envGestao" style="display:none; margin-top:8px; font-size:12px;">
+        <a href="#" id="lnkCriarModelo">⚙️ Criar o modelo do carrossel na Meta (só uma vez)</a>
+      </div>
     </div>
   </div>
 
@@ -524,6 +528,11 @@
             <input type="url" id="s_foto" placeholder="https://... (vem do catálogo ao escolher um item)" style="flex:1;">
             <img id="s_foto_prev" alt="" style="display:none; width:70px; height:50px; object-fit:cover; border-radius:6px; background:#eee;">
           </div>
+        </div>
+
+        <div class="form-group">
+          <label>🆔 ID do produto no catálogo da Meta (para o WhatsApp Business)</label>
+          <input type="text" id="s_idmeta" placeholder="Vem do catálogo ao escolher um item (ID do conteúdo / retailer_id)">
         </div>
 
         <div class="form-group">
@@ -664,6 +673,7 @@
       document.getElementById("s_categoria").value = it.category || "";
       document.getElementById("s_descricao").value = it.description || "";
       document.getElementById("s_foto").value = it.image || "";
+      document.getElementById("s_idmeta").value = it.destination_id || "";
       atualizarPrevFoto();
       document.getElementById("s_preco_ad").value = it.price_value || 0;
       document.getElementById("s_moeda").value = moedaCatalogoParaPdv(it.price_currency);
@@ -846,6 +856,7 @@
       montarMensagem();
       document.getElementById("envAviso").style.display = "none";
       _fotosEnvio = prepararFotos(); // baixa já, para o compartilhar abrir rápido
+      document.getElementById("envGestao").style.display = _podeEditar ? "block" : "none";
       document.getElementById("modalEnvio").style.display = "block";
     });
 
@@ -925,6 +936,43 @@
       }).then(function () {
         btn.disabled = false; btn.textContent = "🖼️ Enviar com fotos";
       });
+    });
+
+    function avisoEnvio(msg, ok) {
+      var aviso = document.getElementById("envAviso");
+      aviso.textContent = msg;
+      aviso.style.color = ok ? "#27ae60" : "#c0392b";
+      aviso.style.display = "block";
+    }
+
+    // Envia pela API oficial (Cloud API da Meta) um carrossel com os produtos do catálogo.
+    document.getElementById("btnWaBusiness").addEventListener("click", function () {
+      var btn = this;
+      var sel = servicosSelecionados();
+      var semId = sel.filter(function (s) { return !idMetaServico(s); }).map(function (s) { return s.nome; });
+      var ids = sel.map(idMetaServico).filter(Boolean);
+      var tel = document.getElementById("envTelefone").value.replace(/\D/g, "");
+
+      if (semId.length) return avisoEnvio("Sem ID do catálogo da Meta: " + semId.join(", ") + ". Edite o serviço e preencha o ID.");
+      if (ids.length < 2 || ids.length > 10) return avisoEnvio("O carrossel do WhatsApp aceita de 2 a 10 serviços. Para 1 só, use \"Enviar com fotos\".");
+      if (tel.length < 10) return avisoEnvio("Informe o WhatsApp do cliente com código do país (ex.: 55 11 99999-9999).");
+
+      var cliSel = document.getElementById("envCliente");
+      var nomeCli = cliSel.value ? cliSel.options[cliSel.selectedIndex].text.split(" · ")[0] : "";
+
+      btn.disabled = true; btn.textContent = "⌛ Enviando...";
+      api('enviarWhatsapp', [{ telefone: tel, nomeCliente: nomeCli, produtos: ids }])
+        .then(function (r) { avisoEnvio("✅ Enviado pelo WhatsApp Business (" + r.enviados + " serviços).", true); })
+        .catch(function (err) { avisoEnvio("❌ " + err.message); })
+        .then(function () { btn.disabled = false; btn.textContent = "💬 Enviar pelo WhatsApp Business (carrossel com foto e preço)"; });
+    });
+
+    document.getElementById("lnkCriarModelo").addEventListener("click", function (e) {
+      e.preventDefault();
+      if (!confirm("Criar o modelo \"carrossel de serviços\" na sua conta do WhatsApp Business? A Meta revisa antes de liberar.")) return;
+      api('criarModeloWhatsapp', [])
+        .then(function (r) { avisoEnvio("✅ Modelo enviado para aprovação da Meta (status: " + (r.status || "PENDING") + ").", true); })
+        .catch(function (err) { avisoEnvio("❌ " + err.message); });
     });
 
     function fecharModalEnvio() { document.getElementById("modalEnvio").style.display = "none"; }
@@ -1046,6 +1094,13 @@
       return cat && fotoValida(cat.image) ? cat.image : "";
     }
 
+    // ID do produto no catálogo da Meta: o salvo; se não tiver, o do item do catálogo com o mesmo nome.
+    function idMetaServico(s) {
+      if (s.idMeta) return String(s.idMeta).trim();
+      var cat = itemCatalogoDoServico(s);
+      return cat && cat.destination_id ? cat.destination_id : "";
+    }
+
     function atualizarPrevFoto() {
       var url = document.getElementById("s_foto").value.trim();
       var img = document.getElementById("s_foto_prev");
@@ -1075,6 +1130,7 @@
       document.getElementById("s_tel").value = s.telefone || "";
       document.getElementById("s_ativo").value = (s.ativo || "SI").toUpperCase();
       document.getElementById("s_foto").value = fotoServico(s);
+      document.getElementById("s_idmeta").value = idMetaServico(s);
       atualizarPrevFoto();
 
       document.getElementById("modalServico").style.display = "block";
@@ -1100,7 +1156,8 @@
         responsavel: document.getElementById("s_resp").value,
         telefone: document.getElementById("s_tel").value,
         ativo: document.getElementById("s_ativo").value,
-        foto: document.getElementById("s_foto").value.trim()
+        foto: document.getElementById("s_foto").value.trim(),
+        idMeta: document.getElementById("s_idmeta").value.trim()
       };
 
       var args = id ? [id, dados, _user] : [dados, _user];
