@@ -463,6 +463,7 @@
         </div>
       </div>
       <div class="form-group" style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px;">
+        <label style="display:inline; font-weight:normal;"><input type="checkbox" id="envFoto" checked style="width:auto;"> Link da foto</label>
         <label style="display:inline; font-weight:normal;"><input type="checkbox" id="envDesc" checked style="width:auto;"> Descrição</label>
         <label style="display:inline; font-weight:normal;"><input type="checkbox" id="envCr" checked style="width:auto;"> Preço criança</label>
         <label style="display:inline; font-weight:normal;"><input type="checkbox" id="envBb" checked style="width:auto;"> Preço bebê</label>
@@ -512,6 +513,14 @@
           <div class="form-group" style="flex:1;">
             <label>Categoria</label>
             <input type="text" id="s_categoria" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>📷 Foto (link da imagem)</label>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <input type="url" id="s_foto" placeholder="https://... (vem do catálogo ao escolher um item)" style="flex:1;">
+            <img id="s_foto_prev" alt="" style="display:none; width:70px; height:50px; object-fit:cover; border-radius:6px; background:#eee;">
           </div>
         </div>
 
@@ -652,6 +661,8 @@
       document.getElementById("s_nome").value = it.name || "";
       document.getElementById("s_categoria").value = it.category || "";
       document.getElementById("s_descricao").value = it.description || "";
+      document.getElementById("s_foto").value = it.image || "";
+      atualizarPrevFoto();
       document.getElementById("s_preco_ad").value = it.price_value || 0;
       document.getElementById("s_moeda").value = moedaCatalogoParaPdv(it.price_currency);
       document.getElementById("s_forn").value = it.brand || "";
@@ -709,8 +720,7 @@
         var status = (s.ativo || "SI").toUpperCase();
         var badge = status === "SI" ? "badge-si" : "badge-no";
         var moeda = escapeHtml(s.moeda || "$");
-        var cat = itemCatalogoDoServico(s);
-        var img = cat && cat.image ? escapeHtml(cat.image) : "";
+        var img = escapeHtml(fotoServico(s));
 
         html += "<div class='serv-card" + (_selecionados[chaveServico(s, index)] ? " selecionado" : "") + "'>" +
           "<div class='capa'>" +
@@ -786,6 +796,7 @@
     function montarMensagem() {
       var sel = servicosSelecionados();
       var comDesc = document.getElementById("envDesc").checked;
+      var comFoto = document.getElementById("envFoto").checked;
       var comCr = document.getElementById("envCr").checked;
       var comBb = document.getElementById("envBb").checked;
       var cliSel = document.getElementById("envCliente");
@@ -803,6 +814,8 @@
         if (comCr && valorNum(s.precoCrianca) > 0) precos.push("Criança: " + m + " " + valorTxt(s.precoCrianca));
         if (comBb && valorNum(s.precoBebe) > 0) precos.push("Bebê: " + m + " " + valorTxt(s.precoBebe));
         linhas.push(precos.join(" | "));
+        var foto = comFoto ? fotoServico(s) : "";
+        if (foto) linhas.push("📷 " + foto);
       });
       linhas.push("");
       linhas.push("Qualquer dúvida estou à disposição. Para reservar é só responder esta mensagem!");
@@ -837,7 +850,7 @@
       if (this.value !== "" && c) document.getElementById("envTelefone").value = c.telefone || "";
       montarMensagem();
     });
-    ["envDesc", "envCr", "envBb"].forEach(function (id) {
+    ["envFoto", "envDesc", "envCr", "envBb"].forEach(function (id) {
       document.getElementById(id).addEventListener("change", montarMensagem);
     });
 
@@ -878,7 +891,9 @@
         return "<tr><td>" + l[0] + "</td><td>" + l[1] + "</td></tr>";
       }).join("") + "</table>";
 
+      var foto = fotoServico(s);
       document.getElementById("descConteudo").innerHTML =
+        (foto ? "<img src='" + escapeHtml(foto) + "' alt='' style='width:100%; max-height:260px; object-fit:cover; border-radius:8px; margin-bottom:10px;' onerror=\"this.style.display='none'\">" : "") +
         "<div class='desc-texto'>" + (s.descricao ? escapeHtml(s.descricao) : "<i>Sem descrição cadastrada.</i>") + "</div>" + tabela;
       document.getElementById("modalDescricao").style.display = "block";
     }
@@ -960,8 +975,27 @@
       document.getElementById("modalTitle").textContent = "Cadastrar Novo Serviço";
       document.getElementById("formServico").reset();
       document.getElementById("s_id").value = "";
+      atualizarPrevFoto();
       document.getElementById("modalServico").style.display = "block";
     }
+
+    function fotoValida(url) { return /^https?:\/\/\S+$/i.test(String(url || "").trim()); }
+
+    // Foto do serviço: a salva na planilha; se não tiver, a do item do catálogo com o mesmo nome.
+    function fotoServico(s) {
+      if (fotoValida(s.foto)) return String(s.foto).trim();
+      var cat = itemCatalogoDoServico(s);
+      return cat && fotoValida(cat.image) ? cat.image : "";
+    }
+
+    function atualizarPrevFoto() {
+      var url = document.getElementById("s_foto").value.trim();
+      var img = document.getElementById("s_foto_prev");
+      if (fotoValida(url)) { img.src = url; img.style.display = "block"; }
+      else { img.removeAttribute("src"); img.style.display = "none"; }
+    }
+    document.getElementById("s_foto").addEventListener("input", atualizarPrevFoto);
+    document.getElementById("s_foto_prev").addEventListener("error", function () { this.style.display = "none"; });
 
     function fecharModal() { document.getElementById("modalServico").style.display = "none"; }
 
@@ -982,6 +1016,8 @@
       document.getElementById("s_resp").value = s.responsavel || "";
       document.getElementById("s_tel").value = s.telefone || "";
       document.getElementById("s_ativo").value = (s.ativo || "SI").toUpperCase();
+      document.getElementById("s_foto").value = fotoServico(s);
+      atualizarPrevFoto();
 
       document.getElementById("modalServico").style.display = "block";
     }
@@ -1005,7 +1041,8 @@
         fornecedor: document.getElementById("s_forn").value,
         responsavel: document.getElementById("s_resp").value,
         telefone: document.getElementById("s_tel").value,
-        ativo: document.getElementById("s_ativo").value
+        ativo: document.getElementById("s_ativo").value,
+        foto: document.getElementById("s_foto").value.trim()
       };
 
       var args = id ? [id, dados, _user] : [dados, _user];
