@@ -27,6 +27,16 @@ function getCatalogo() {
     });
 }
 
+/** Token de sessão guardado junto com o usuário no login. */
+function getTokenSessao() {
+    try {
+        var u = JSON.parse(localStorage.getItem('user') || 'null');
+        return u && u.token ? u.token : null;
+    } catch (e) {
+        return null;
+    }
+}
+
 function api(fn, args) {
     var route = '/api/' + fn.replace(/([A-Z])/g, function(m) { return '-' + m.toLowerCase(); });
     
@@ -98,12 +108,25 @@ function api(fn, args) {
         body[names[i]] = bodyArgs[i] !== undefined ? bodyArgs[i] : null;
     }
 
+    // Token de sessão devolvido pelo login (o Worker não confia mais no
+    // usuário enviado no corpo: ele identifica quem chama pelo token).
+    var headers = { 'Content-Type': 'application/json' };
+    var token = getTokenSessao();
+    if (token && fn !== 'login') headers['Authorization'] = 'Bearer ' + token;
+
     return fetch(WORKER_URL + path, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: headers,
         body: JSON.stringify(body)
     }).then(function(r) {
         return r.json().catch(function () { return {}; }).then(function (data) {
+            if (r.status === 401 && fn !== 'login' && !window.__sessaoExpirada) {
+                // Sessão expirada, senha trocada ou funcionário desativado.
+                window.__sessaoExpirada = true; // evita vários alertas com chamadas em paralelo
+                localStorage.removeItem('user');
+                alert('Sua sessão expirou. Faça login novamente.');
+                window.location.href = BASE_URL + 'login.html';
+            }
             if (!r.ok) throw new Error((data && (data.error || data.message)) || ('HTTP ' + r.status));
             return data;
         });
