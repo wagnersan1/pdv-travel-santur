@@ -12,7 +12,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="style.css">
-  <script src="script.js?v=5"></script>
+  <script src="script.js?v=6"></script>
 </head>
 
 <body>
@@ -239,6 +239,157 @@
       font-weight: bold;
       border-radius: 0 0 10px 10px;
     }
+
+    /* ---------- Serviços em cards ---------- */
+    .serv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    .serv-card {
+      background: white;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.07);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .serv-card .capa {
+      height: 140px;
+      background: linear-gradient(135deg, #34495e, #2c3e50);
+      color: rgba(255, 255, 255, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+      position: relative;
+    }
+
+    .serv-card .capa img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .serv-card .capa .badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+    }
+
+    .serv-card .capa .serv-id {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(0, 0, 0, 0.55);
+      color: white;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 3px 8px;
+      border-radius: 10px;
+    }
+
+    .serv-card .corpo {
+      padding: 12px 14px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      color: #555;
+    }
+
+    .serv-card .corpo h4 {
+      margin: 0;
+      font-size: 15px;
+      color: #2c3e50;
+    }
+
+    .serv-card .categoria {
+      font-size: 11px;
+      color: #7f8c8d;
+      text-transform: uppercase;
+    }
+
+    .serv-card .precos {
+      font-weight: bold;
+      color: #27ae60;
+    }
+
+    .serv-card .acoes {
+      display: flex;
+      border-top: 1px solid #eee;
+    }
+
+    .serv-card .acoes button {
+      flex: 1;
+      border: none;
+      background: white;
+      padding: 10px 4px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .serv-card .acoes button + button {
+      border-left: 1px solid #eee;
+    }
+
+    .serv-card .acoes .a-ver { color: #8e44ad; }
+    .serv-card .acoes .a-edit { color: #2980b9; }
+    .serv-card .acoes .a-del { color: #c0392b; }
+    .serv-card .acoes button:hover { background: #f5f7fa; }
+
+    .catalogo-card .btn-add {
+      display: block;
+      width: 100%;
+      border: none;
+      background: #27ae60;
+      color: white;
+      padding: 9px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .catalogo-card .btn-add:hover { background: #219150; }
+
+    .modal-content.largo { max-width: 1000px; }
+
+    .desc-texto {
+      white-space: pre-wrap;
+      background: #f8f9fa;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 14px;
+      color: #333;
+      max-height: 45vh;
+      overflow: auto;
+    }
+
+    /* ---------- Seleção e envio ao cliente ---------- */
+    .serv-card.selecionado { outline: 3px solid #27ae60; }
+    .serv-card .sel-box {
+      display: flex; align-items: center; gap: 6px; font-size: 12px; color: #2c3e50;
+      font-weight: bold; cursor: pointer; user-select: none;
+    }
+    .serv-card .sel-box input { width: 18px; height: 18px; cursor: pointer; }
+    #barraEnvio {
+      display: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+      background: #2c3e50; color: white; padding: 12px 18px; border-radius: 30px; z-index: 900;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3); align-items: center; gap: 12px; font-weight: bold;
+    }
+    #barraEnvio button { border: none; border-radius: 20px; padding: 8px 14px; font-weight: bold; cursor: pointer; }
+    .btn-whatsapp { background: #25d366; color: white; }
+    .btn-copiar { background: #3498db; color: white; }
+    .btn-cinza { background: #ecf0f1; color: #2c3e50; }
+    .container { padding-bottom: 90px; }
+
+    .desc-tabela { width: 100%; min-width: 0; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    .desc-tabela td { padding: 6px 8px; border-bottom: 1px solid #eee; text-align: left; }
+    .desc-tabela td:first-child { font-weight: bold; color: #555; width: 40%; }
   </style>
 
   <div class="container">
@@ -250,29 +401,8 @@
       </button>
     </div>
 
-    <div class="table-wrapper">
-      <table>
-        <thead>
-          <tr>
-            <th style="width: 50px;">ID</th>
-            <th>Serviço</th>
-            <th>Categoria</th>
-            <th>Preços (AD/CR/BB)</th>
-            <th>Moeda</th>
-            <th>Custos (N/M)</th>
-            <th>Fornecedor</th>
-            <th>Responsável</th>
-            <th>Status</th>
-            <th>Descrição</th>
-            <th style="width: 100px;">Ações</th>
-          </tr>
-        </thead>
-        <tbody id="listaServicos">
-          <tr>
-            <td colspan="11" style="padding: 40px; color: #888;">⌛ Carregando dados da planilha...</td>
-          </tr>
-        </tbody>
-      </table>
+    <div id="listaServicos" class="serv-grid">
+      <p style="color:#888;">⌛ Carregando dados da planilha...</p>
     </div>
 
     <!-- =========================================================
@@ -291,6 +421,80 @@
     </div>
   </div>
 
+  <!-- Modal: escolher item do catálogo ao clicar em "+ Novo Serviço" -->
+  <div id="modalCatalogo" class="modal">
+    <div class="modal-content largo">
+      <span class="close-modal" onclick="fecharModalCatalogo()">&times;</span>
+      <h3 style="margin-top:0;">🌐 Escolha no catálogo o serviço a adicionar</h3>
+      <div style="display:flex; gap:10px; margin-bottom:15px; flex-wrap:wrap;">
+        <input type="search" id="buscaCatalogo" placeholder="🔎 Buscar no catálogo..."
+          style="flex:1; min-width:200px; padding:10px; border:1px solid #ddd; border-radius:6px; font-size:14px;">
+        <button type="button" id="btnCadastroManual"
+          style="background:#7f8c8d; color:white; border:none; border-radius:6px; padding:10px 14px; font-weight:bold; cursor:pointer;">
+          ✍️ Cadastrar sem catálogo
+        </button>
+      </div>
+      <div id="gridEscolhaCatalogo" class="catalogo-grid">
+        <p style="color:#888;">⌛ Carregando catálogo...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barra que aparece quando há serviços marcados -->
+  <div id="barraEnvio">
+    <span id="barraQtd">0 selecionados</span>
+    <button type="button" class="btn-whatsapp" id="btnAbrirEnvio">📤 Enviar ao cliente</button>
+    <button type="button" class="btn-cinza" id="btnLimparSel">Limpar</button>
+  </div>
+
+  <!-- Modal: enviar serviços selecionados ao cliente -->
+  <div id="modalEnvio" class="modal">
+    <div class="modal-content">
+      <span class="close-modal" onclick="fecharModalEnvio()">&times;</span>
+      <h3 style="margin-top:0;">📤 Enviar proposta ao cliente</h3>
+      <div style="display:flex; gap:10px;">
+        <div class="form-group" style="flex:2;">
+          <label>Cliente (opcional)</label>
+          <select id="envCliente"><option value="">— Digitar só o telefone —</option></select>
+        </div>
+        <div class="form-group" style="flex:1;">
+          <label>WhatsApp</label>
+          <input type="text" id="envTelefone" placeholder="+55 11 99999-9999">
+        </div>
+      </div>
+      <div class="form-group" style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px;">
+        <label style="display:inline; font-weight:normal;"><input type="checkbox" id="envFoto" checked style="width:auto;"> Link da foto</label>
+        <label style="display:inline; font-weight:normal;"><input type="checkbox" id="envDesc" checked style="width:auto;"> Descrição</label>
+        <label style="display:inline; font-weight:normal;"><input type="checkbox" id="envCr" checked style="width:auto;"> Preço criança</label>
+        <label style="display:inline; font-weight:normal;"><input type="checkbox" id="envBb" checked style="width:auto;"> Preço bebê</label>
+      </div>
+      <div class="form-group">
+        <label>Mensagem (pode editar antes de enviar)</label>
+        <textarea id="envTexto" rows="14"></textarea>
+      </div>
+      <button type="button" class="btn-salvar" id="btnWaBusiness" style="margin-top:0; margin-bottom:10px; background:#075e54;">💬 Enviar pelo WhatsApp Business (carrossel com foto e preço)</button>
+      <div style="display:flex; gap:10px;">
+        <button type="button" class="btn-salvar btn-whatsapp" id="btnCompartilhar" style="margin-top:0;">🖼️ Enviar com fotos</button>
+        <button type="button" class="btn-salvar btn-whatsapp" id="btnWhats" style="margin-top:0; background:#128c7e;">📲 Só texto (WhatsApp)</button>
+        <button type="button" class="btn-salvar btn-copiar" id="btnCopiar" style="margin-top:0;">📋 Copiar texto</button>
+      </div>
+      <small style="color:#7f8c8d;">"Enviar com fotos" abre o compartilhar do Windows/celular: escolha WhatsApp e o contato. Só vão preços de venda; custos e fornecedor não entram.</small>
+      <div id="envAviso" style="display:none; margin-top:8px; font-size:13px; color:#c0392b;"></div>
+      <div id="envGestao" style="display:none; margin-top:8px; font-size:12px;">
+        <a href="#" id="lnkCriarModelo">⚙️ Criar o modelo do carrossel na Meta (só uma vez)</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: ver descrição completa do serviço -->
+  <div id="modalDescricao" class="modal">
+    <div class="modal-content">
+      <span class="close-modal" onclick="fecharModalDescricao()">&times;</span>
+      <h3 id="descTitulo" style="margin-top:0;"></h3>
+      <div id="descConteudo"></div>
+    </div>
+  </div>
+
   <!-- Modal -->
   <div id="modalServico" class="modal">
     <div class="modal-content">
@@ -304,6 +508,7 @@
           <select id="s_from_catalogo" onchange="preencherDoCatalogo(this.value)">
             <option value="">— Selecione um item do catálogo —</option>
           </select>
+          <small style="color:#7f8c8d;">O catálogo não tem custo cadastrado: confira preços por idade e preencha o Custo antes de salvar.</small>
         </div>
 
         <div style="display:flex; gap:10px;">
@@ -315,6 +520,19 @@
             <label>Categoria</label>
             <input type="text" id="s_categoria" required>
           </div>
+        </div>
+
+        <div class="form-group">
+          <label>📷 Foto (link da imagem)</label>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <input type="url" id="s_foto" placeholder="https://... (vem do catálogo ao escolher um item)" style="flex:1;">
+            <img id="s_foto_prev" alt="" style="display:none; width:70px; height:50px; object-fit:cover; border-radius:6px; background:#eee;">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>🆔 ID do produto no catálogo da Meta (para o WhatsApp Business)</label>
+          <input type="text" id="s_idmeta" placeholder="Vem do catálogo ao escolher um item (ID do conteúdo / retailer_id)">
         </div>
 
         <div class="form-group">
@@ -368,6 +586,11 @@
     var _user = null;
     var _dadosServicos = [];
     var _catalogoItens = [];
+    var _catalogoCarregado = false;
+    var _catalogoErro = null;
+    var _podeEditar = false;
+    var _selecionados = {}; // id do serviço -> true
+    var _clientes = null;
 
     function inicializar() {
       var u = protegerPagina('servicos');
@@ -379,6 +602,7 @@
       var f = (u.funcao || "").toUpperCase();
       if (f === "ADMIN" || f === "GERENTE" || f === "SEO") {
         document.getElementById("btnNovoServico").style.display = "block";
+        _podeEditar = true;
       }
 
       carregar();
@@ -390,7 +614,10 @@
       getCatalogo()
         .then(function (itens) {
           _catalogoItens = itens || [];
+          _catalogoCarregado = true;
           popularSeletorCatalogo(_catalogoItens);
+          renderEscolhaCatalogo();
+          if (_dadosServicos.length) renderServicos();
 
           if (!itens || itens.length === 0) {
             grid.innerHTML = '<p style="color:#888;">Nenhum item publicado no catálogo ainda.</p>';
@@ -414,7 +641,9 @@
           grid.innerHTML = html;
         })
         .catch(function (err) {
+          _catalogoErro = err.message;
           grid.innerHTML = '<p style="color:#e74c3c;">❌ Catálogo indisponível no momento: ' + escapeHtml(err.message) + '</p>';
+          renderEscolhaCatalogo();
         });
     }
 
@@ -443,6 +672,9 @@
       document.getElementById("s_nome").value = it.name || "";
       document.getElementById("s_categoria").value = it.category || "";
       document.getElementById("s_descricao").value = it.description || "";
+      document.getElementById("s_foto").value = it.image || "";
+      document.getElementById("s_idmeta").value = it.destination_id || "";
+      atualizarPrevFoto();
       document.getElementById("s_preco_ad").value = it.price_value || 0;
       document.getElementById("s_moeda").value = moedaCatalogoParaPdv(it.price_currency);
       document.getElementById("s_forn").value = it.brand || "";
@@ -458,61 +690,376 @@
       document.getElementById("s_preco_bb").value = faixas[0] ? faixas[0].preco : 0;
       document.getElementById("s_preco_cr").value = faixas[1] ? faixas[1].preco : (faixas[0] ? faixas[0].preco : 0);
 
-      alert("Campos preenchidos a partir do catálogo. Confira preços/faixas etárias e o Custo antes de salvar — o catálogo não tem custo cadastrado.");
+      document.getElementById("s_custo").focus();
     }
 
     function carregar() {
-      document.getElementById("listaServicos").innerHTML = '<tr><td colspan="11" style="padding: 40px; color: #888;">⌛ Atualizando dados...</td></tr>';
+      var lista = document.getElementById("listaServicos");
+      lista.innerHTML = '<p style="color:#888;">⌛ Atualizando dados...</p>';
 
       api('getServicos', [])
         .then(function (dados) {
-          _dadosServicos = dados;
-          var html = "";
-
-          if (!dados || dados.length === 0) {
-            document.getElementById("listaServicos").innerHTML = '<tr><td colspan="11">Nenhum serviço cadastrado.</td></tr>';
-            return;
-          }
-
-          dados.forEach(function (s, index) {
-            var descRaw = s.descricao || "";
-            var desc = descRaw.length > 40 ? descRaw.substring(0, 40) + "..." : (descRaw || "—");
-            var status = (s.ativo || "SI").toUpperCase();
-            var badge = status === "SI" ? "badge-si" : "badge-no";
-
-            html += "<tr>" +
-              "<td>" + escapeHtml(s.id || index + 1) + "</td>" +
-              "<td style='text-align:left; font-weight:bold;'>" + escapeHtml(s.nome || "S/N") + "</td>" +
-              "<td>" + escapeHtml(s.categoria || "—") + "</td>" +
-              "<td>" + fN(s.precoAdulto) + " / " + fN(s.precoCrianca) + " / " + fN(s.precoBebe) + "</td>" +
-              "<td><b>" + escapeHtml(s.moeda || "$") + "</b></td>" +
-              "<td>" + fN(s.custo) + " / " + fN(s.custoMenor) + "</td>" +
-              "<td>" + escapeHtml(s.fornecedor || "—") + "</td>" +
-              "<td>" + escapeHtml(s.responsavel || "—") + "</td>" +
-              "<td><span class='badge " + badge + "'>" + escapeHtml(status) + "</span></td>" +
-              "<td style='text-align:left; font-size:11px;' title='" + escapeHtml(descRaw) + "'>" + escapeHtml(desc) + "</td>" +
-              "<td>" +
-              "<div class='actions-btns'>" +
-              "<button class='btn-edit' data-action='editar' data-index='" + index + "' title='Editar'><i class='fa-solid fa-pen-to-square'></i> ✎</button>" +
-              "<button class='btn-del' data-action='excluir' data-id='" + escapeHtml(s.id) + "' title='Excluir'><i class='fa-solid fa-trash'></i> ✖</button>" +
-              "</div>" +
-              "</td>" +
-              "</tr>";
-          });
-          document.getElementById("listaServicos").innerHTML = html;
+          _dadosServicos = Array.isArray(dados) ? dados : [];
+          renderServicos();
         })
         .catch(function (err) {
-          document.getElementById("listaServicos").innerHTML = '<tr><td colspan="11" style="color:red; padding:20px;">❌ Erro ao carregar: ' + escapeHtml(err.message) + '</td></tr>';
+          lista.innerHTML = '<p style="color:red;">❌ Erro ao carregar: ' + escapeHtml(err.message) + '</p>';
         });
+    }
+
+    function normalizar(txt) {
+      return String(txt || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+    }
+
+    // Procura no catálogo o item com o mesmo nome do serviço, para usar a foto no card.
+    function itemCatalogoDoServico(s) {
+      var nome = normalizar(s.nome);
+      if (!nome) return null;
+      return _catalogoItens.find(function (it) { return normalizar(it.name) === nome; }) || null;
+    }
+
+    function renderServicos() {
+      var lista = document.getElementById("listaServicos");
+      var dados = _dadosServicos;
+
+      if (!dados || dados.length === 0) {
+        lista.innerHTML = '<p style="color:#888;">Nenhum serviço cadastrado.</p>';
+        return;
+      }
+
+      var html = "";
+      dados.forEach(function (s, index) {
+        var status = (s.ativo || "SI").toUpperCase();
+        var badge = status === "SI" ? "badge-si" : "badge-no";
+        var moeda = escapeHtml(s.moeda || "$");
+        var img = escapeHtml(fotoServico(s));
+
+        html += "<div class='serv-card" + (_selecionados[chaveServico(s, index)] ? " selecionado" : "") + "'>" +
+          "<div class='capa'>" +
+          (img ? "<img src='" + img + "' alt='' loading='lazy' onerror=\"this.style.display='none'\">" : "🎟️") +
+          "<span class='serv-id'>#" + escapeHtml(s.id || index + 1) + "</span>" +
+          "<span class='badge " + badge + "'>" + escapeHtml(status) + "</span>" +
+          "</div>" +
+          "<div class='corpo'>" +
+          "<label class='sel-box'><input type='checkbox' data-action='selecionar' data-key='" + escapeHtml(chaveServico(s, index)) + "'" + (_selecionados[chaveServico(s, index)] ? " checked" : "") + "> Selecionar para enviar</label>" +
+          "<span class='categoria'>" + escapeHtml(s.categoria || "—") + "</span>" +
+          "<h4>" + escapeHtml(s.nome || "S/N") + "</h4>" +
+          "<span class='precos'>" + moeda + " " + fN(s.precoAdulto) + " <span style='font-weight:normal;color:#999;font-size:11px;'>adulto</span></span>" +
+          "<span>Criança: " + moeda + " " + fN(s.precoCrianca) + " · Bebê: " + moeda + " " + fN(s.precoBebe) + "</span>" +
+          "<span>🏢 " + escapeHtml(s.fornecedor || "—") + " · 👤 " + escapeHtml(s.responsavel || "—") + "</span>" +
+          "</div>" +
+          "<div class='acoes'>" +
+          "<button type='button' class='a-ver' data-action='ver' data-index='" + index + "'>👁️ Descrição</button>" +
+          (_podeEditar ?
+            "<button type='button' class='a-edit' data-action='editar' data-index='" + index + "'>✏️ Editar</button>" +
+            "<button type='button' class='a-del' data-action='excluir' data-id='" + escapeHtml(s.id) + "'>🗑️ Apagar</button>"
+            : "") +
+          "</div>" +
+          "</div>";
+      });
+      lista.innerHTML = html;
+      atualizarBarraEnvio();
     }
 
     // Delegação de evento: evita colocar id/índice dentro de atributos onclick.
     document.getElementById("listaServicos").addEventListener("click", function (e) {
       var btn = e.target.closest("[data-action]");
       if (!btn) return;
-      if (btn.getAttribute("data-action") === "editar") abrirEdicao(Number(btn.getAttribute("data-index")));
-      else excluirServico(btn.getAttribute("data-id"));
+      var acao = btn.getAttribute("data-action");
+      if (acao === "selecionar") {
+        var key = btn.getAttribute("data-key");
+        if (btn.checked) _selecionados[key] = true; else delete _selecionados[key];
+        btn.closest(".serv-card").classList.toggle("selecionado", btn.checked);
+        atualizarBarraEnvio();
+        return;
+      }
+      if (acao === "ver") abrirDescricao(Number(btn.getAttribute("data-index")));
+      else if (acao === "editar") abrirEdicao(Number(btn.getAttribute("data-index")));
+      else if (acao === "excluir") excluirServico(btn.getAttribute("data-id"));
     });
+
+    // ---------- Selecionar e enviar ao cliente ----------
+    function chaveServico(s, index) { return String(s.id || "i" + index); }
+
+    function servicosSelecionados() {
+      return _dadosServicos.filter(function (s, i) { return _selecionados[chaveServico(s, i)]; });
+    }
+
+    function atualizarBarraEnvio() {
+      var n = servicosSelecionados().length;
+      document.getElementById("barraEnvio").style.display = n ? "flex" : "none";
+      document.getElementById("barraQtd").textContent = n + (n === 1 ? " selecionado" : " selecionados");
+    }
+
+    document.getElementById("btnLimparSel").addEventListener("click", function () {
+      _selecionados = {};
+      renderServicos();
+    });
+
+    // Valor de venda para a mensagem: "240.000" ou "40,50".
+    function valorTxt(val) {
+      var n = parseFloat(String(val == null ? "" : val).replace(/[^\d.,-]/g, "").replace(",", ".")) || 0;
+      return n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
+    }
+    function valorNum(val) {
+      return parseFloat(String(val == null ? "" : val).replace(/[^\d.,-]/g, "").replace(",", ".")) || 0;
+    }
+
+    function montarMensagem() {
+      var sel = servicosSelecionados();
+      var comDesc = document.getElementById("envDesc").checked;
+      var comFoto = document.getElementById("envFoto").checked;
+      var comCr = document.getElementById("envCr").checked;
+      var comBb = document.getElementById("envBb").checked;
+      var cliSel = document.getElementById("envCliente");
+      var nomeCli = cliSel.value ? cliSel.options[cliSel.selectedIndex].text.split(" · ")[0] : "";
+
+      var linhas = [];
+      linhas.push("Olá" + (nomeCli ? " " + nomeCli : "") + "! 😊");
+      linhas.push("Segue a proposta da *Travel Santur*:");
+      sel.forEach(function (s, i) {
+        var m = s.moeda || "$";
+        linhas.push("");
+        linhas.push("*" + (i + 1) + ". " + (s.nome || "Serviço") + "*");
+        if (comDesc && s.descricao) linhas.push(String(s.descricao).trim());
+        var precos = ["💰 Adulto: " + m + " " + valorTxt(s.precoAdulto)];
+        if (comCr && valorNum(s.precoCrianca) > 0) precos.push("Criança: " + m + " " + valorTxt(s.precoCrianca));
+        if (comBb && valorNum(s.precoBebe) > 0) precos.push("Bebê: " + m + " " + valorTxt(s.precoBebe));
+        linhas.push(precos.join(" | "));
+        var foto = comFoto ? fotoServico(s) : "";
+        if (foto) linhas.push("📷 " + foto);
+      });
+      linhas.push("");
+      linhas.push("Qualquer dúvida estou à disposição. Para reservar é só responder esta mensagem!");
+      if (_user && _user.nome) linhas.push("— " + _user.nome + ", Travel Santur");
+      document.getElementById("envTexto").value = linhas.join("\n");
+    }
+
+    function carregarClientesEnvio() {
+      if (_clientes) return;
+      _clientes = [];
+      api('getClientes', [])
+        .then(function (lista) {
+          _clientes = Array.isArray(lista) ? lista : [];
+          var html = '<option value="">— Digitar só o telefone —</option>';
+          _clientes.forEach(function (c, i) {
+            if (!c || !c.nome) return;
+            html += '<option value="' + i + '">' + escapeHtml(c.nome) + (c.telefone ? " · " + escapeHtml(c.telefone) : "") + '</option>';
+          });
+          document.getElementById("envCliente").innerHTML = html;
+        })
+        .catch(function () { _clientes = null; }); // sem permissão de clientes: fica só o campo de telefone
+    }
+
+    document.getElementById("btnAbrirEnvio").addEventListener("click", function () {
+      carregarClientesEnvio();
+      montarMensagem();
+      document.getElementById("envAviso").style.display = "none";
+      _fotosEnvio = prepararFotos(); // baixa já, para o compartilhar abrir rápido
+      document.getElementById("envGestao").style.display = _podeEditar ? "block" : "none";
+      document.getElementById("modalEnvio").style.display = "block";
+    });
+
+    document.getElementById("envCliente").addEventListener("change", function () {
+      var c = _clientes && _clientes[Number(this.value)];
+      if (this.value !== "" && c) document.getElementById("envTelefone").value = c.telefone || "";
+      montarMensagem();
+    });
+    ["envFoto", "envDesc", "envCr", "envBb"].forEach(function (id) {
+      document.getElementById(id).addEventListener("change", montarMensagem);
+    });
+
+    document.getElementById("btnWhats").addEventListener("click", function () {
+      var tel = document.getElementById("envTelefone").value.replace(/\D/g, "");
+      var texto = encodeURIComponent(document.getElementById("envTexto").value);
+      window.open("https://wa.me/" + tel + "?text=" + texto, "_blank", "noopener");
+    });
+
+    document.getElementById("btnCopiar").addEventListener("click", function () {
+      var ta = document.getElementById("envTexto");
+      var btn = this;
+      var ok = function () { btn.textContent = "✅ Copiado!"; setTimeout(function () { btn.textContent = "📋 Copiar texto"; }, 2000); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ta.value).then(ok, function () { ta.select(); document.execCommand("copy"); ok(); });
+      } else { ta.select(); document.execCommand("copy"); ok(); }
+    });
+
+    var _fotosEnvio = null;
+    function prepararFotos() {
+      return Promise.all(servicosSelecionados().map(function (s, i) {
+        var url = fotoServico(s);
+        return url ? baixarFoto(url, s.nome, i) : Promise.resolve(null);
+      }));
+    }
+
+    // Baixa a foto e devolve um arquivo para compartilhar (null se não der).
+    function baixarFoto(url, nome, i) {
+      return fetch(url, { mode: "cors" })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
+        .then(function (b) {
+          if (!/^image\//.test(b.type)) return null;
+          var ext = (b.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+          var base = normalizar(nome).replace(/ /g, "-").slice(0, 40) || "servico";
+          return new File([b], (i + 1) + "-" + base + "." + ext, { type: b.type });
+        })
+        .catch(function () { return null; });
+    }
+
+    document.getElementById("btnCompartilhar").addEventListener("click", function () {
+      var btn = this;
+      var aviso = document.getElementById("envAviso");
+      aviso.style.display = "none";
+      var texto = document.getElementById("envTexto").value;
+      var sel = servicosSelecionados();
+
+      if (!navigator.share) {
+        aviso.textContent = "Este navegador não tem o compartilhar do sistema. Use o Chrome ou o Edge atualizados, ou o celular.";
+        aviso.style.display = "block";
+        return;
+      }
+
+      btn.disabled = true; btn.textContent = "⌛ Preparando fotos...";
+      (_fotosEnvio || prepararFotos()).then(function (arquivos) {
+        arquivos = arquivos.filter(Boolean);
+        var dados = { text: texto };
+        if (arquivos.length && navigator.canShare && navigator.canShare({ files: arquivos })) dados.files = arquivos;
+        var semFoto = sel.filter(function (s) { return fotoServico(s); }).length - (dados.files ? arquivos.length : 0);
+        if (semFoto > 0) {
+          aviso.textContent = "⚠️ " + semFoto + " foto(s) não puderam ser anexadas; o link continua no texto.";
+          aviso.style.display = "block";
+        }
+        return navigator.share(dados);
+      }).catch(function (err) {
+        if (err && err.name === "AbortError") return; // usuário fechou a janela
+        aviso.textContent = "Não foi possível compartilhar: " + (err && err.message ? err.message : err);
+        aviso.style.display = "block";
+      }).then(function () {
+        btn.disabled = false; btn.textContent = "🖼️ Enviar com fotos";
+      });
+    });
+
+    function avisoEnvio(msg, ok) {
+      var aviso = document.getElementById("envAviso");
+      aviso.textContent = msg;
+      aviso.style.color = ok ? "#27ae60" : "#c0392b";
+      aviso.style.display = "block";
+    }
+
+    // Envia pela API oficial (Cloud API da Meta) um carrossel com os produtos do catálogo.
+    document.getElementById("btnWaBusiness").addEventListener("click", function () {
+      var btn = this;
+      var sel = servicosSelecionados();
+      var semId = sel.filter(function (s) { return !idMetaServico(s); }).map(function (s) { return s.nome; });
+      var ids = sel.map(idMetaServico).filter(Boolean);
+      var tel = document.getElementById("envTelefone").value.replace(/\D/g, "");
+
+      if (semId.length) return avisoEnvio("Sem ID do catálogo da Meta: " + semId.join(", ") + ". Edite o serviço e preencha o ID.");
+      if (ids.length < 2 || ids.length > 10) return avisoEnvio("O carrossel do WhatsApp aceita de 2 a 10 serviços. Para 1 só, use \"Enviar com fotos\".");
+      if (tel.length < 10) return avisoEnvio("Informe o WhatsApp do cliente com código do país (ex.: 55 11 99999-9999).");
+
+      var cliSel = document.getElementById("envCliente");
+      var nomeCli = cliSel.value ? cliSel.options[cliSel.selectedIndex].text.split(" · ")[0] : "";
+
+      btn.disabled = true; btn.textContent = "⌛ Enviando...";
+      api('enviarWhatsapp', [{ telefone: tel, nomeCliente: nomeCli, produtos: ids }])
+        .then(function (r) { avisoEnvio("✅ Enviado pelo WhatsApp Business (" + r.enviados + " serviços).", true); })
+        .catch(function (err) { avisoEnvio("❌ " + err.message); })
+        .then(function () { btn.disabled = false; btn.textContent = "💬 Enviar pelo WhatsApp Business (carrossel com foto e preço)"; });
+    });
+
+    document.getElementById("lnkCriarModelo").addEventListener("click", function (e) {
+      e.preventDefault();
+      if (!confirm("Criar o modelo \"carrossel de serviços\" na sua conta do WhatsApp Business? A Meta revisa antes de liberar.")) return;
+      api('criarModeloWhatsapp', [])
+        .then(function (r) { avisoEnvio("✅ Modelo enviado para aprovação da Meta (status: " + (r.status || "PENDING") + ").", true); })
+        .catch(function (err) { avisoEnvio("❌ " + err.message); });
+    });
+
+    function fecharModalEnvio() { document.getElementById("modalEnvio").style.display = "none"; }
+
+    // ---------- Ver descrição ----------
+    function abrirDescricao(index) {
+      var s = _dadosServicos[index];
+      if (!s) return;
+      var moeda = escapeHtml(s.moeda || "$");
+      document.getElementById("descTitulo").textContent = "📄 " + (s.nome || "Serviço") + " (#" + (s.id || index + 1) + ")";
+
+      var linhas = [
+        ["Categoria", escapeHtml(s.categoria || "—")],
+        ["Preço adulto / criança / bebê", moeda + " " + fN(s.precoAdulto) + " / " + fN(s.precoCrianca) + " / " + fN(s.precoBebe)],
+        ["Custo / custo menor", moeda + " " + fN(s.custo) + " / " + fN(s.custoMenor)],
+        ["Fornecedor", escapeHtml(s.fornecedor || "—")],
+        ["Responsável", escapeHtml(s.responsavel || "—")],
+        ["Telefone", escapeHtml(s.telefone || "—")],
+        ["Ativo", escapeHtml((s.ativo || "SI").toUpperCase())]
+      ];
+      var tabela = "<table class='desc-tabela'>" + linhas.map(function (l) {
+        return "<tr><td>" + l[0] + "</td><td>" + l[1] + "</td></tr>";
+      }).join("") + "</table>";
+
+      var foto = fotoServico(s);
+      document.getElementById("descConteudo").innerHTML =
+        (foto ? "<img src='" + escapeHtml(foto) + "' alt='' style='width:100%; max-height:260px; object-fit:cover; border-radius:8px; margin-bottom:10px;' onerror=\"this.style.display='none'\">" : "") +
+        "<div class='desc-texto'>" + (s.descricao ? escapeHtml(s.descricao) : "<i>Sem descrição cadastrada.</i>") + "</div>" + tabela;
+      document.getElementById("modalDescricao").style.display = "block";
+    }
+
+    function fecharModalDescricao() { document.getElementById("modalDescricao").style.display = "none"; }
+
+    // ---------- Escolher no catálogo ----------
+    function renderEscolhaCatalogo() {
+      var grid = document.getElementById("gridEscolhaCatalogo");
+      if (!_catalogoCarregado) {
+        grid.innerHTML = _catalogoErro
+          ? '<p style="color:#e74c3c;">❌ Catálogo indisponível: ' + escapeHtml(_catalogoErro) + '. Use "Cadastrar sem catálogo".</p>'
+          : '<p style="color:#888;">⌛ Carregando catálogo...</p>';
+        return;
+      }
+      var termo = normalizar(document.getElementById("buscaCatalogo").value);
+      var itens = _catalogoItens.filter(function (it) {
+        return !termo || normalizar((it.name || "") + " " + (it.category || "") + " " + (it.address_city || "")).indexOf(termo) !== -1;
+      });
+      if (itens.length === 0) {
+        grid.innerHTML = '<p style="color:#888;">Nenhum item do catálogo encontrado.</p>';
+        return;
+      }
+      var html = "";
+      itens.forEach(function (it) {
+        var precoTxt = it.price_value ? (Number(it.price_value).toFixed(2) + " " + escapeHtml(it.price_currency || "")) : "—";
+        var img = it.image ? escapeHtml(it.image) : "";
+        var jaExiste = _dadosServicos.some(function (s) { return normalizar(s.nome) === normalizar(it.name); });
+        html += "<div class='catalogo-card'>" +
+          (img ? "<img src='" + img + "' alt='' loading='lazy' onerror=\"this.style.display='none'\">" : "") +
+          "<div class='info'>" +
+          "<span class='categoria'>" + escapeHtml(it.category || "—") + "</span>" +
+          "<h4>" + escapeHtml(it.name) + "</h4>" +
+          "<span class='preco'>" + precoTxt + "</span>" +
+          (jaExiste ? "<span style='font-size:11px;color:#e67e22;'>⚠️ Já existe um serviço com este nome</span>" : "") +
+          "</div>" +
+          "<button type='button' class='btn-add' data-id='" + escapeHtml(it.destination_id) + "'>➕ Adicionar</button>" +
+          "</div>";
+      });
+      grid.innerHTML = html;
+    }
+
+    document.getElementById("buscaCatalogo").addEventListener("input", renderEscolhaCatalogo);
+
+    document.getElementById("gridEscolhaCatalogo").addEventListener("click", function (e) {
+      var btn = e.target.closest(".btn-add");
+      if (!btn) return;
+      fecharModalCatalogo();
+      abrirFormNovo();
+      var id = btn.getAttribute("data-id");
+      document.getElementById("s_from_catalogo").value = id;
+      preencherDoCatalogo(id);
+    });
+
+    document.getElementById("btnCadastroManual").addEventListener("click", function () {
+      fecharModalCatalogo();
+      abrirFormNovo();
+    });
+
+    function fecharModalCatalogo() { document.getElementById("modalCatalogo").style.display = "none"; }
 
     function fN(val) {
       if (val === undefined || val === null || val === "") return "0";
@@ -522,12 +1069,46 @@
     }
 
     // MODAL LOGIC
+    // "+ Novo Serviço" abre primeiro o catálogo; ao escolher um item, o formulário vem preenchido.
     document.getElementById("btnNovoServico").onclick = function () {
+      document.getElementById("buscaCatalogo").value = "";
+      renderEscolhaCatalogo();
+      document.getElementById("modalCatalogo").style.display = "block";
+      if (!_catalogoCarregado) carregarCatalogo();
+    }
+
+    function abrirFormNovo() {
       document.getElementById("modalTitle").textContent = "Cadastrar Novo Serviço";
       document.getElementById("formServico").reset();
       document.getElementById("s_id").value = "";
+      atualizarPrevFoto();
       document.getElementById("modalServico").style.display = "block";
     }
+
+    function fotoValida(url) { return /^https?:\/\/\S+$/i.test(String(url || "").trim()); }
+
+    // Foto do serviço: a salva na planilha; se não tiver, a do item do catálogo com o mesmo nome.
+    function fotoServico(s) {
+      if (fotoValida(s.foto)) return String(s.foto).trim();
+      var cat = itemCatalogoDoServico(s);
+      return cat && fotoValida(cat.image) ? cat.image : "";
+    }
+
+    // ID do produto no catálogo da Meta: o salvo; se não tiver, o do item do catálogo com o mesmo nome.
+    function idMetaServico(s) {
+      if (s.idMeta) return String(s.idMeta).trim();
+      var cat = itemCatalogoDoServico(s);
+      return cat && cat.destination_id ? cat.destination_id : "";
+    }
+
+    function atualizarPrevFoto() {
+      var url = document.getElementById("s_foto").value.trim();
+      var img = document.getElementById("s_foto_prev");
+      if (fotoValida(url)) { img.src = url; img.style.display = "block"; }
+      else { img.removeAttribute("src"); img.style.display = "none"; }
+    }
+    document.getElementById("s_foto").addEventListener("input", atualizarPrevFoto);
+    document.getElementById("s_foto_prev").addEventListener("error", function () { this.style.display = "none"; });
 
     function fecharModal() { document.getElementById("modalServico").style.display = "none"; }
 
@@ -548,6 +1129,9 @@
       document.getElementById("s_resp").value = s.responsavel || "";
       document.getElementById("s_tel").value = s.telefone || "";
       document.getElementById("s_ativo").value = (s.ativo || "SI").toUpperCase();
+      document.getElementById("s_foto").value = fotoServico(s);
+      document.getElementById("s_idmeta").value = idMetaServico(s);
+      atualizarPrevFoto();
 
       document.getElementById("modalServico").style.display = "block";
     }
@@ -571,7 +1155,9 @@
         fornecedor: document.getElementById("s_forn").value,
         responsavel: document.getElementById("s_resp").value,
         telefone: document.getElementById("s_tel").value,
-        ativo: document.getElementById("s_ativo").value
+        ativo: document.getElementById("s_ativo").value,
+        foto: document.getElementById("s_foto").value.trim(),
+        idMeta: document.getElementById("s_idmeta").value.trim()
       };
 
       var args = id ? [id, dados, _user] : [dados, _user];
