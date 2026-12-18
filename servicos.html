@@ -473,10 +473,12 @@
         <textarea id="envTexto" rows="14"></textarea>
       </div>
       <div style="display:flex; gap:10px;">
-        <button type="button" class="btn-salvar btn-whatsapp" id="btnWhats" style="margin-top:0;">📲 Abrir no WhatsApp</button>
+        <button type="button" class="btn-salvar btn-whatsapp" id="btnCompartilhar" style="margin-top:0;">🖼️ Enviar com fotos</button>
+        <button type="button" class="btn-salvar btn-whatsapp" id="btnWhats" style="margin-top:0; background:#128c7e;">📲 Só texto (WhatsApp)</button>
         <button type="button" class="btn-salvar btn-copiar" id="btnCopiar" style="margin-top:0;">📋 Copiar texto</button>
       </div>
-      <small style="color:#7f8c8d;">Só vão preços de venda. Custos e fornecedor não entram na mensagem.</small>
+      <small style="color:#7f8c8d;">"Enviar com fotos" abre o compartilhar do Windows/celular: escolha WhatsApp e o contato. Só vão preços de venda; custos e fornecedor não entram.</small>
+      <div id="envAviso" style="display:none; margin-top:8px; font-size:13px; color:#c0392b;"></div>
     </div>
   </div>
 
@@ -842,6 +844,8 @@
     document.getElementById("btnAbrirEnvio").addEventListener("click", function () {
       carregarClientesEnvio();
       montarMensagem();
+      document.getElementById("envAviso").style.display = "none";
+      _fotosEnvio = prepararFotos(); // baixa já, para o compartilhar abrir rápido
       document.getElementById("modalEnvio").style.display = "block";
     });
 
@@ -867,6 +871,60 @@
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(ta.value).then(ok, function () { ta.select(); document.execCommand("copy"); ok(); });
       } else { ta.select(); document.execCommand("copy"); ok(); }
+    });
+
+    var _fotosEnvio = null;
+    function prepararFotos() {
+      return Promise.all(servicosSelecionados().map(function (s, i) {
+        var url = fotoServico(s);
+        return url ? baixarFoto(url, s.nome, i) : Promise.resolve(null);
+      }));
+    }
+
+    // Baixa a foto e devolve um arquivo para compartilhar (null se não der).
+    function baixarFoto(url, nome, i) {
+      return fetch(url, { mode: "cors" })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
+        .then(function (b) {
+          if (!/^image\//.test(b.type)) return null;
+          var ext = (b.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+          var base = normalizar(nome).replace(/ /g, "-").slice(0, 40) || "servico";
+          return new File([b], (i + 1) + "-" + base + "." + ext, { type: b.type });
+        })
+        .catch(function () { return null; });
+    }
+
+    document.getElementById("btnCompartilhar").addEventListener("click", function () {
+      var btn = this;
+      var aviso = document.getElementById("envAviso");
+      aviso.style.display = "none";
+      var texto = document.getElementById("envTexto").value;
+      var sel = servicosSelecionados();
+
+      if (!navigator.share) {
+        aviso.textContent = "Este navegador não tem o compartilhar do sistema. Use o Chrome ou o Edge atualizados, ou o celular.";
+        aviso.style.display = "block";
+        return;
+      }
+
+      btn.disabled = true; btn.textContent = "⌛ Preparando fotos...";
+      (_fotosEnvio || prepararFotos()).then(function (arquivos) {
+        arquivos = arquivos.filter(Boolean);
+        var dados = { text: texto };
+        if (arquivos.length && navigator.canShare && navigator.canShare({ files: arquivos })) dados.files = arquivos;
+        var semFoto = sel.filter(function (s) { return fotoServico(s); }).length - (dados.files ? arquivos.length : 0);
+        if (semFoto > 0) {
+          aviso.textContent = "⚠️ " + semFoto + " foto(s) não puderam ser anexadas; o link continua no texto.";
+          aviso.style.display = "block";
+        }
+        return navigator.share(dados);
+      }).catch(function (err) {
+        if (err && err.name === "AbortError") return; // usuário fechou a janela
+        aviso.textContent = "Não foi possível compartilhar: " + (err && err.message ? err.message : err);
+        aviso.style.display = "block";
+      }).then(function () {
+        btn.disabled = false; btn.textContent = "🖼️ Enviar com fotos";
+      });
     });
 
     function fecharModalEnvio() { document.getElementById("modalEnvio").style.display = "none"; }
