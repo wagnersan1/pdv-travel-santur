@@ -369,6 +369,24 @@
       overflow: auto;
     }
 
+    /* ---------- Seleção e envio ao cliente ---------- */
+    .serv-card.selecionado { outline: 3px solid #27ae60; }
+    .serv-card .sel-box {
+      display: flex; align-items: center; gap: 6px; font-size: 12px; color: #2c3e50;
+      font-weight: bold; cursor: pointer; user-select: none;
+    }
+    .serv-card .sel-box input { width: 18px; height: 18px; cursor: pointer; }
+    #barraEnvio {
+      display: none; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+      background: #2c3e50; color: white; padding: 12px 18px; border-radius: 30px; z-index: 900;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3); align-items: center; gap: 12px; font-weight: bold;
+    }
+    #barraEnvio button { border: none; border-radius: 20px; padding: 8px 14px; font-weight: bold; cursor: pointer; }
+    .btn-whatsapp { background: #25d366; color: white; }
+    .btn-copiar { background: #3498db; color: white; }
+    .btn-cinza { background: #ecf0f1; color: #2c3e50; }
+    .container { padding-bottom: 90px; }
+
     .desc-tabela { width: 100%; min-width: 0; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
     .desc-tabela td { padding: 6px 8px; border-bottom: 1px solid #eee; text-align: left; }
     .desc-tabela td:first-child { font-weight: bold; color: #555; width: 40%; }
@@ -419,6 +437,45 @@
       <div id="gridEscolhaCatalogo" class="catalogo-grid">
         <p style="color:#888;">⌛ Carregando catálogo...</p>
       </div>
+    </div>
+  </div>
+
+  <!-- Barra que aparece quando há serviços marcados -->
+  <div id="barraEnvio">
+    <span id="barraQtd">0 selecionados</span>
+    <button type="button" class="btn-whatsapp" id="btnAbrirEnvio">📤 Enviar ao cliente</button>
+    <button type="button" class="btn-cinza" id="btnLimparSel">Limpar</button>
+  </div>
+
+  <!-- Modal: enviar serviços selecionados ao cliente -->
+  <div id="modalEnvio" class="modal">
+    <div class="modal-content">
+      <span class="close-modal" onclick="fecharModalEnvio()">&times;</span>
+      <h3 style="margin-top:0;">📤 Enviar proposta ao cliente</h3>
+      <div style="display:flex; gap:10px;">
+        <div class="form-group" style="flex:2;">
+          <label>Cliente (opcional)</label>
+          <select id="envCliente"><option value="">— Digitar só o telefone —</option></select>
+        </div>
+        <div class="form-group" style="flex:1;">
+          <label>WhatsApp</label>
+          <input type="text" id="envTelefone" placeholder="+55 11 99999-9999">
+        </div>
+      </div>
+      <div class="form-group" style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px;">
+        <label style="display:inline; font-weight:normal;"><input type="checkbox" id="envDesc" checked style="width:auto;"> Descrição</label>
+        <label style="display:inline; font-weight:normal;"><input type="checkbox" id="envCr" checked style="width:auto;"> Preço criança</label>
+        <label style="display:inline; font-weight:normal;"><input type="checkbox" id="envBb" checked style="width:auto;"> Preço bebê</label>
+      </div>
+      <div class="form-group">
+        <label>Mensagem (pode editar antes de enviar)</label>
+        <textarea id="envTexto" rows="14"></textarea>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button type="button" class="btn-salvar btn-whatsapp" id="btnWhats" style="margin-top:0;">📲 Abrir no WhatsApp</button>
+        <button type="button" class="btn-salvar btn-copiar" id="btnCopiar" style="margin-top:0;">📋 Copiar texto</button>
+      </div>
+      <small style="color:#7f8c8d;">Só vão preços de venda. Custos e fornecedor não entram na mensagem.</small>
     </div>
   </div>
 
@@ -512,6 +569,8 @@
     var _catalogoCarregado = false;
     var _catalogoErro = null;
     var _podeEditar = false;
+    var _selecionados = {}; // id do serviço -> true
+    var _clientes = null;
 
     function inicializar() {
       var u = protegerPagina('servicos');
@@ -653,13 +712,14 @@
         var cat = itemCatalogoDoServico(s);
         var img = cat && cat.image ? escapeHtml(cat.image) : "";
 
-        html += "<div class='serv-card'>" +
+        html += "<div class='serv-card" + (_selecionados[chaveServico(s, index)] ? " selecionado" : "") + "'>" +
           "<div class='capa'>" +
           (img ? "<img src='" + img + "' alt='' loading='lazy' onerror=\"this.style.display='none'\">" : "🎟️") +
           "<span class='serv-id'>#" + escapeHtml(s.id || index + 1) + "</span>" +
           "<span class='badge " + badge + "'>" + escapeHtml(status) + "</span>" +
           "</div>" +
           "<div class='corpo'>" +
+          "<label class='sel-box'><input type='checkbox' data-action='selecionar' data-key='" + escapeHtml(chaveServico(s, index)) + "'" + (_selecionados[chaveServico(s, index)] ? " checked" : "") + "> Selecionar para enviar</label>" +
           "<span class='categoria'>" + escapeHtml(s.categoria || "—") + "</span>" +
           "<h4>" + escapeHtml(s.nome || "S/N") + "</h4>" +
           "<span class='precos'>" + moeda + " " + fN(s.precoAdulto) + " <span style='font-weight:normal;color:#999;font-size:11px;'>adulto</span></span>" +
@@ -676,6 +736,7 @@
           "</div>";
       });
       lista.innerHTML = html;
+      atualizarBarraEnvio();
     }
 
     // Delegação de evento: evita colocar id/índice dentro de atributos onclick.
@@ -683,10 +744,119 @@
       var btn = e.target.closest("[data-action]");
       if (!btn) return;
       var acao = btn.getAttribute("data-action");
+      if (acao === "selecionar") {
+        var key = btn.getAttribute("data-key");
+        if (btn.checked) _selecionados[key] = true; else delete _selecionados[key];
+        btn.closest(".serv-card").classList.toggle("selecionado", btn.checked);
+        atualizarBarraEnvio();
+        return;
+      }
       if (acao === "ver") abrirDescricao(Number(btn.getAttribute("data-index")));
       else if (acao === "editar") abrirEdicao(Number(btn.getAttribute("data-index")));
       else if (acao === "excluir") excluirServico(btn.getAttribute("data-id"));
     });
+
+    // ---------- Selecionar e enviar ao cliente ----------
+    function chaveServico(s, index) { return String(s.id || "i" + index); }
+
+    function servicosSelecionados() {
+      return _dadosServicos.filter(function (s, i) { return _selecionados[chaveServico(s, i)]; });
+    }
+
+    function atualizarBarraEnvio() {
+      var n = servicosSelecionados().length;
+      document.getElementById("barraEnvio").style.display = n ? "flex" : "none";
+      document.getElementById("barraQtd").textContent = n + (n === 1 ? " selecionado" : " selecionados");
+    }
+
+    document.getElementById("btnLimparSel").addEventListener("click", function () {
+      _selecionados = {};
+      renderServicos();
+    });
+
+    // Valor de venda para a mensagem: "240.000" ou "40,50".
+    function valorTxt(val) {
+      var n = parseFloat(String(val == null ? "" : val).replace(/[^\d.,-]/g, "").replace(",", ".")) || 0;
+      return n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
+    }
+    function valorNum(val) {
+      return parseFloat(String(val == null ? "" : val).replace(/[^\d.,-]/g, "").replace(",", ".")) || 0;
+    }
+
+    function montarMensagem() {
+      var sel = servicosSelecionados();
+      var comDesc = document.getElementById("envDesc").checked;
+      var comCr = document.getElementById("envCr").checked;
+      var comBb = document.getElementById("envBb").checked;
+      var cliSel = document.getElementById("envCliente");
+      var nomeCli = cliSel.value ? cliSel.options[cliSel.selectedIndex].text.split(" · ")[0] : "";
+
+      var linhas = [];
+      linhas.push("Olá" + (nomeCli ? " " + nomeCli : "") + "! 😊");
+      linhas.push("Segue a proposta da *Travel Santur*:");
+      sel.forEach(function (s, i) {
+        var m = s.moeda || "$";
+        linhas.push("");
+        linhas.push("*" + (i + 1) + ". " + (s.nome || "Serviço") + "*");
+        if (comDesc && s.descricao) linhas.push(String(s.descricao).trim());
+        var precos = ["💰 Adulto: " + m + " " + valorTxt(s.precoAdulto)];
+        if (comCr && valorNum(s.precoCrianca) > 0) precos.push("Criança: " + m + " " + valorTxt(s.precoCrianca));
+        if (comBb && valorNum(s.precoBebe) > 0) precos.push("Bebê: " + m + " " + valorTxt(s.precoBebe));
+        linhas.push(precos.join(" | "));
+      });
+      linhas.push("");
+      linhas.push("Qualquer dúvida estou à disposição. Para reservar é só responder esta mensagem!");
+      if (_user && _user.nome) linhas.push("— " + _user.nome + ", Travel Santur");
+      document.getElementById("envTexto").value = linhas.join("\n");
+    }
+
+    function carregarClientesEnvio() {
+      if (_clientes) return;
+      _clientes = [];
+      api('getClientes', [])
+        .then(function (lista) {
+          _clientes = Array.isArray(lista) ? lista : [];
+          var html = '<option value="">— Digitar só o telefone —</option>';
+          _clientes.forEach(function (c, i) {
+            if (!c || !c.nome) return;
+            html += '<option value="' + i + '">' + escapeHtml(c.nome) + (c.telefone ? " · " + escapeHtml(c.telefone) : "") + '</option>';
+          });
+          document.getElementById("envCliente").innerHTML = html;
+        })
+        .catch(function () { _clientes = null; }); // sem permissão de clientes: fica só o campo de telefone
+    }
+
+    document.getElementById("btnAbrirEnvio").addEventListener("click", function () {
+      carregarClientesEnvio();
+      montarMensagem();
+      document.getElementById("modalEnvio").style.display = "block";
+    });
+
+    document.getElementById("envCliente").addEventListener("change", function () {
+      var c = _clientes && _clientes[Number(this.value)];
+      if (this.value !== "" && c) document.getElementById("envTelefone").value = c.telefone || "";
+      montarMensagem();
+    });
+    ["envDesc", "envCr", "envBb"].forEach(function (id) {
+      document.getElementById(id).addEventListener("change", montarMensagem);
+    });
+
+    document.getElementById("btnWhats").addEventListener("click", function () {
+      var tel = document.getElementById("envTelefone").value.replace(/\D/g, "");
+      var texto = encodeURIComponent(document.getElementById("envTexto").value);
+      window.open("https://wa.me/" + tel + "?text=" + texto, "_blank", "noopener");
+    });
+
+    document.getElementById("btnCopiar").addEventListener("click", function () {
+      var ta = document.getElementById("envTexto");
+      var btn = this;
+      var ok = function () { btn.textContent = "✅ Copiado!"; setTimeout(function () { btn.textContent = "📋 Copiar texto"; }, 2000); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ta.value).then(ok, function () { ta.select(); document.execCommand("copy"); ok(); });
+      } else { ta.select(); document.execCommand("copy"); ok(); }
+    });
+
+    function fecharModalEnvio() { document.getElementById("modalEnvio").style.display = "none"; }
 
     // ---------- Ver descrição ----------
     function abrirDescricao(index) {
