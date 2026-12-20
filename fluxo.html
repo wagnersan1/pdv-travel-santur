@@ -16,7 +16,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="gestao.css?v=1">
-    <script src="script.js?v=8"></script>
+    <script src="script.js?v=9"></script>
 </head>
 
 <body>
@@ -30,7 +30,7 @@
             <button type="button" class="voltar" onclick="abrir('index')">⬅️ Voltar ao Dashboard</button>
         </div>
         <p class="ajuda" style="margin-bottom:16px;">Entradas = vendas confirmadas, pela data da reserva (as pendentes aparecem à parte e as canceladas ficam de fora).
-            Saídas = gastos liquidados, comissões pagas e salários pagos. Saldo projetado = saldo do mês − gastos a liquidar − comissões e salários a pagar.</p>
+            Saídas = gastos liquidados, comissões pagas e salários pagos. Saldo projetado = saldo do mês − gastos a liquidar − salários a pagar (as comissões a pagar aparecem à parte).</p>
         <div class="resumo">
             <div class="card-info"><h3>Saldo acumulado</h3><div class="value" id="r_acumulado">—</div></div>
             <div class="card-info" style="border-left-color:#27ae60;"><h3>Entradas do mês</h3><div class="value" id="r_entradas">—</div></div>
@@ -73,9 +73,10 @@
                     '<tr><th>Resultado</th><th class="num">ARS</th></tr>' +
                     linha('<b>Saldo do mês</b>', '<b>' + sinal(m.saldo) + '</b>') +
                     linha('Gastos a liquidar', moeda(m.aLiquidar)) +
-                    linha('Comissões a pagar', moeda(m.comissoesAPagar)) +
                     linha('Salários a pagar', moeda(m.salariosAPagar)) +
                     linha('Saldo projetado', sinal(m.saldoProjetado)) +
+                    linha('<span style="color:#777">Comissões a pagar (informativo)</span>', '<span style="color:#777">' + moeda(m.comissoesAPagar) + '</span>') +
+                    linha('Lucro dos passeios vinculados', sinal(m.lucroPasseios || 0)) +
                     linha('<b>Saldo acumulado</b>', '<b>' + sinal(m.acumulado) + '</b>', 'total') +
                     '</tbody></table></div>';
             }).join('');

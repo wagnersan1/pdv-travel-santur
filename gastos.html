@@ -15,7 +15,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="gestao.css?v=1">
-    <script src="script.js?v=8"></script>
+    <script src="script.js?v=9"></script>
 </head>
 
 <body>
@@ -42,7 +42,7 @@
                         <select id="g_moeda" onchange="mudouMoeda()"><option>ARS</option><option>USD</option><option>BRL</option></select></div>
                     <div><label for="g_valor">Valor</label><input type="number" id="g_valor" min="0" step="0.01" oninput="mostrarCalculo()"></div>
                     <div id="box_cotacao" style="display:none;"><label for="g_cotacao">Cotação p/ ARS</label><input type="number" id="g_cotacao" min="0" step="0.01" oninput="mostrarCalculo()">
-                        <p class="ajuda">Quantos pesos vale 1 unidade. Vazio = cotação do PDV.</p></div>
+                        <p class="ajuda">Quantos pesos vale 1 unidade. Obrigatória para USD e BRL.</p></div>
                     <div><label for="g_pagamento">Pagamento ao fornecedor</label>
                         <select id="g_pagamento"><option>Liquidado</option><option>A liquidar</option></select></div>
                     <div id="box_venda" class="largo" style="display:none;"><label for="g_venda">Venda vinculada (só Fornecedores / Passeios)</label>
@@ -58,6 +58,19 @@
                 <div class="msg" id="msg"></div>
             </div>
         </div>
+
+        <details class="bloco" id="box_listas" style="display:none;">
+            <summary style="cursor:pointer;padding:12px 16px;font-weight:bold;color:#1f4e79;">⚙️ Categorias e formas de pagamento</summary>
+            <div class="corpo">
+                <p class="ajuda">Inclua ou desative itens das listas do formulário. Itens desativados somem do formulário, mas os gastos antigos continuam com eles.</p>
+                <div class="form-grid">
+                    <div><b>Categorias</b><div id="lista_categorias"></div>
+                        <input id="nova_categoria" placeholder="Nova categoria"><button type="button" onclick="addCadastro('CATEGORIA', 'nova_categoria')">+ Incluir</button></div>
+                    <div><b>Formas de pagamento</b><div id="lista_formas"></div>
+                        <input id="nova_forma" placeholder="Nova forma de pagamento"><button type="button" onclick="addCadastro('FORMA', 'nova_forma')">+ Incluir</button></div>
+                </div>
+            </div>
+        </details>
 
         <div class="filtros">
             <div><label for="f_inicio">De</label><input type="date" id="f_inicio"></div>
@@ -97,6 +110,10 @@
             document.getElementById('f_inicio').value = ini.getUTCFullYear() + '-' + String(ini.getUTCMonth() + 1).padStart(2, '0') + '-01';
             carregarOpcoes();
             carregar();
+            if (['ADMIN', 'GERENTE', 'SEO'].indexOf(String(user.funcao || '').toUpperCase()) !== -1) {
+                document.getElementById('box_listas').style.display = 'block';
+                api('getCadastros', []).then(desenharListas).catch(function () {});
+            }
         });
 
         function hojeISO() { return new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10); }
@@ -115,6 +132,28 @@
                     o.vendas.map(function (v) { return '<option value="' + escapeHtml(v.chave) + '" data-total="' + v.totalARS + '">' + escapeHtml(v.texto) + '</option>'; }).join('');
                 mudouCategoria();
             }).catch(function (e) { mostrarMsg(e.message, true); });
+        }
+
+        // ---------------------------------------------------------------- listas editáveis (gestão)
+        function desenharListas(c) {
+            var item = function (tipo, x) {
+                return '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #eee;">' +
+                    '<span' + (x.ativo ? '' : ' style="color:#999;text-decoration:line-through;"') + '>' + escapeHtml(x.valor) + '</span>' +
+                    (x.fixo ? '<small style="color:#777">fixa</small>' : '<button type="button" style="width:auto;margin:0;padding:2px 8px;font-size:12px;background:' + (x.ativo ? '#c0392b' : '#27ae60') + ';" ' +
+                        'onclick="mudarCadastro(\'' + tipo + '\', this.dataset.valor, ' + (!x.ativo) + ')" data-valor="' + escapeHtml(x.valor) + '">' + (x.ativo ? 'Desativar' : 'Ativar') + '</button>') + '</div>';
+            };
+            document.getElementById('lista_categorias').innerHTML = c.categorias.map(function (x) { return item('CATEGORIA', x); }).join('');
+            document.getElementById('lista_formas').innerHTML = c.formas.map(function (x) { return item('FORMA', x); }).join('');
+        }
+        function mudarCadastro(tipo, valor, ativo) {
+            api('salvarCadastro', [{ tipo: tipo, valor: valor, ativo: ativo }]).then(function (c) { desenharListas(c); carregarOpcoes(); })
+                .catch(function (e) { alert('⚠️ ' + e.message); });
+        }
+        function addCadastro(tipo, idInput) {
+            var el = document.getElementById(idInput);
+            if (!el.value.trim()) return;
+            mudarCadastro(tipo, el.value.trim(), true);
+            el.value = '';
         }
 
         function mudouCategoria() {
@@ -138,7 +177,7 @@
             var box = document.getElementById('calculo');
             if (!valor) { box.style.display = 'none'; return; }
             var ars = valor * cot;
-            var html = m === 'ARS' || cot ? '<div>Valor em ARS<b>' + moeda(ars) + '</b></div>' : '<div>Valor em ARS<b>pela cotação do PDV</b></div>';
+            var html = m === 'ARS' || cot ? '<div>Valor em ARS<b>' + moeda(ars) + '</b></div>' : '<div>Valor em ARS<b class="negativo">informe a cotação</b></div>';
             if (venda !== null) {
                 html += '<div>Valor da venda<b>' + moeda(venda) + '</b></div>';
                 if (m === 'ARS' || cot) {
@@ -170,6 +209,7 @@
                 registrarCaixa: document.getElementById('g_caixa').checked
             };
             if (!d.descricao.trim() || !d.categoria || !(Number(d.valor) > 0)) { mostrarMsg('Preencha descrição, categoria e valor.', true); return; }
+            if (d.moeda !== 'ARS' && !(Number(d.cotacao) > 0)) { mostrarMsg('Informe a cotação do ' + d.moeda + ' em pesos.', true); return; }
             var btn = document.getElementById('btn_salvar');
             btn.disabled = true; btn.innerHTML = '<div class="spinner"></div> Salvando...';
             api('salvarGasto', [d]).then(function (r) {
@@ -196,11 +236,14 @@
         function desenhar() {
             document.getElementById('r_total').textContent = moeda(dados.total);
             document.getElementById('r_aliquidar').textContent = moeda(dados.aLiquidar);
-            document.getElementById('meses').innerHTML = dados.meses.length ? '<div class="bloco"><h3>📊 Resumo por mês</h3><div class="tabela-rolagem"><table><thead><tr><th>Mês</th><th class="num">Gastos</th><th class="num">Liquidado</th><th class="num">A liquidar</th><th class="num">Vendas vinculadas</th><th class="num">Lucro</th><th>Maiores categorias</th></tr></thead><tbody>' +
+            document.getElementById('meses').innerHTML = dados.meses.length ? '<div class="bloco"><h3>📊 Resumo por mês</h3><div class="tabela-rolagem"><table><thead><tr><th>Mês</th><th class="num">Gastos</th><th class="num">Liquidado</th><th class="num">A liquidar</th><th class="num">Vendas vinculadas</th><th class="num">Lucro</th><th>Por categoria</th><th>Por pessoa</th><th>Por moeda (valor original)</th><th class="num">Total do mês</th></tr></thead><tbody>' +
                 dados.meses.map(function (m) {
                     return '<tr><td>' + escapeHtml(m.rotulo) + '</td><td class="num">' + moeda(m.total) + '</td><td class="num">' + moeda(m.liquidado) + '</td><td class="num">' + moeda(m.aLiquidar) +
                         '</td><td class="num">' + moeda(m.vendas) + '</td><td class="num">' + moeda(m.lucro) + '</td><td>' +
-                        m.categorias.slice(0, 3).map(function (c) { return escapeHtml(c.categoria) + ': ' + moeda(c.valor); }).join('<br>') + '</td></tr>';
+                        m.categorias.map(function (c) { return escapeHtml(c.categoria) + ': ' + moeda(c.valor); }).join('<br>') + '</td><td>' +
+                        (m.pessoas || []).map(function (p) { return escapeHtml(p.nome) + ': ' + moeda(p.valor); }).join('<br>') + '</td><td>' +
+                        (m.moedas || []).map(function (x) { return escapeHtml(x.moeda) + ' ' + formatMoney(x.valor); }).join('<br>') + '</td><td class="num"><b>' +
+                        moeda(m.totalGeral) + '</b><br><small style="color:#777">gastos + salários + comissões</small></td></tr>';
                 }).join('') + '</tbody></table></div></div>' : '';
 
             if (!dados.gastos.length) { document.getElementById('lista').innerHTML = '<div class="bloco"><div class="vazio">Nenhum gasto no período.</div></div>'; atualizarSelecao(); return; }

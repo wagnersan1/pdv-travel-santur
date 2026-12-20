@@ -17,7 +17,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="style.css">
-    <script src="script.js?v=8"></script>
+    <script src="script.js?v=9"></script>
 
     <style>
         .form-box {
@@ -82,7 +82,7 @@
             <option value="">Carregando funcionários...</option>
         </select>
 
-        <label for="closer">Closer (Admin / Gerente / Coordenador / Vendedor)</label>
+        <label for="closer">Closer (quem fechou a venda, se não foi o vendedor)</label>
         <select id="closer" title="Selecione o responsável pelo fechamento">
             <option value="">Carregando closers...</option>
         </select>
@@ -318,7 +318,9 @@
                             }
 
                             // Filtra Closers (Admin, Gerente, Coordenador/Promotor, Promotor Externo, Vendedor, SEO)
-                            if (funcaoUpper === "ADMIN" || funcaoUpper === "GERENTE" || funcaoUpper === "PROMOTOR" || funcaoUpper === "PROMOTOR EXTERNO" || funcaoUpper === "VENDEDOR" || funcaoUpper === "SEO") {
+                            // Como na planilha: só quem tem "Comissão como Closer" cadastrada (hoje Wagner e Maria Eduarda).
+                            var pctCloser = Number(String(f.comissaoCloser || '').replace('%', '').replace(',', '.').trim()) || 0;
+                            if (pctCloser > 0) {
                                 var optCloser = document.createElement("option");
                                 optCloser.value = f.nome;
                                 optCloser.text = f.nome + " (" + funcaoUpper + ")";
@@ -792,7 +794,19 @@
             // Puxa o JSON Token do Cache do Navegador, enviando às escuras para o Backend certificar as permissões
             var user = JSON.parse(localStorage.getItem("user") || "null");
 
-            api('guardarVenta', [datos, user])
+            // Anti-duplicata: o servidor avisa se já existe venda igual no mesmo dia; com confirmação, grava mesmo assim.
+            var enviarVenda = function () { return api('guardarVenta', [datos, user]); };
+            enviarVenda()
+                .catch(function (e) {
+                    if (/^DUPLICADA:/.test(e.message)) {
+                        if (confirm('⚠️ Possível venda duplicada.\n\n' + e.message.replace(/^DUPLICADA:\s*/, ''))) {
+                            datos.forcar = true;
+                            return enviarVenda();
+                        }
+                        throw new Error('Venda não salva (duplicada).');
+                    }
+                    throw e;
+                })
                 .then(function (idRetornada) {
                     datos.idTransacao = idRetornada || "OFFLINE-000";
                     localStorage.setItem("fatura_data", JSON.stringify(datos));
