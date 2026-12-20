@@ -1,0 +1,246 @@
+<!--
+    =======================================================================================
+    ARQUIVO DO SISTEMA: gastos.html
+    DESCRIÇÃO: Registro e relatório de gastos (seção "1. Registrar gasto" da planilha
+    "Controle de Gasto de Travel Santur"): categoria, fornecedor, moeda e cotação,
+    venda vinculada com lucro, e pagamento Liquidado / A liquidar.
+    =======================================================================================
+-->
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Gastos - PDV Turismo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="gestao.css?v=1">
+    <script src="script.js?v=8"></script>
+</head>
+
+<body>
+    <div class="header">
+        <h2>🧾 Gastos</h2>
+        <div class="user">👤 Carregando...</div>
+    </div>
+
+    <div class="container">
+        <div style="text-align: left; margin-bottom: 20px;">
+            <button type="button" class="voltar" onclick="abrir('index')">⬅️ Voltar ao Dashboard</button>
+        </div>
+
+        <div class="bloco">
+            <h3>1. Registrar gasto</h3>
+            <div class="corpo">
+                <div class="form-grid">
+                    <div><label for="g_data">Data</label><input type="date" id="g_data"></div>
+                    <div><label for="g_descricao">Descrição</label><input id="g_descricao" placeholder="Ex.: Bus turístico 24h"></div>
+                    <div><label for="g_categoria">Categoria</label><select id="g_categoria" onchange="mudouCategoria()"></select></div>
+                    <div><label for="g_fornecedor">Fornecedor</label><input id="g_fornecedor" list="lista_fornecedores" placeholder="Nome do fornecedor"><datalist id="lista_fornecedores"></datalist></div>
+                    <div><label for="g_forma">Forma de pagamento</label><select id="g_forma"></select></div>
+                    <div><label for="g_moeda">Moeda</label>
+                        <select id="g_moeda" onchange="mudouMoeda()"><option>ARS</option><option>USD</option><option>BRL</option></select></div>
+                    <div><label for="g_valor">Valor</label><input type="number" id="g_valor" min="0" step="0.01" oninput="mostrarCalculo()"></div>
+                    <div id="box_cotacao" style="display:none;"><label for="g_cotacao">Cotação p/ ARS</label><input type="number" id="g_cotacao" min="0" step="0.01" oninput="mostrarCalculo()">
+                        <p class="ajuda">Quantos pesos vale 1 unidade. Vazio = cotação do PDV.</p></div>
+                    <div><label for="g_pagamento">Pagamento ao fornecedor</label>
+                        <select id="g_pagamento"><option>Liquidado</option><option>A liquidar</option></select></div>
+                    <div id="box_venda" class="largo" style="display:none;"><label for="g_venda">Venda vinculada (só Fornecedores / Passeios)</label>
+                        <select id="g_venda" onchange="mostrarCalculo()"><option value="">— sem venda vinculada —</option></select>
+                        <p class="ajuda">Para calcular o lucro: valor da venda − valor do gasto. Só aparecem vendas que ainda não têm gasto.</p></div>
+                    <div class="largo"><label for="g_obs">Observação</label><input id="g_obs" placeholder="Opcional. Encargo/aporte de funcionária: escreva ENCARGO."></div>
+                </div>
+                <div class="calculo" id="calculo" style="display:none;"></div>
+                <div class="linha-botoes">
+                    <button type="button" id="btn_salvar" onclick="salvar()">✓ Salvar gasto</button>
+                    <label><input type="checkbox" id="g_caixa"> Registrar saída no caixa</label>
+                </div>
+                <div class="msg" id="msg"></div>
+            </div>
+        </div>
+
+        <div class="filtros">
+            <div><label for="f_inicio">De</label><input type="date" id="f_inicio"></div>
+            <div><label for="f_fim">Até</label><input type="date" id="f_fim"></div>
+            <div><label for="f_categoria">Categoria</label><select id="f_categoria"><option value="">Todas</option></select></div>
+            <div><label for="f_pagamento">Pagamento</label><select id="f_pagamento"><option value="">Todos</option><option>Liquidado</option><option>A liquidar</option></select></div>
+            <button type="button" onclick="carregar()">🔍 Filtrar</button>
+        </div>
+
+        <div class="resumo">
+            <div class="card-info"><h3>Total de gastos</h3><div class="value" id="r_total">—</div></div>
+            <div class="card-info" style="border-left-color:#e74c3c;"><h3>A liquidar</h3><div class="value" id="r_aliquidar">—</div></div>
+        </div>
+
+        <div id="meses"></div>
+        <div id="lista"></div>
+
+        <div class="acoes" id="acoes">
+            <span id="sel_info"></span>
+            <label><input type="checkbox" id="liq_caixa"> Registrar saída no caixa</label>
+            <button type="button" id="btn_liquidar" onclick="liquidarSelecionados()">✓ Marcar como liquidado</button>
+        </div>
+    </div>
+
+    <script>
+        var user = null;
+        var opcoes = null;
+        var dados = null;
+        var CAT_FORN = 'Fornecedores / Passeios';
+
+        document.addEventListener('DOMContentLoaded', function () {
+            user = protegerPagina('gastos');
+            if (!user) return;
+            mostrarUsuario();
+            document.getElementById('g_data').value = hojeISO();
+            var ini = new Date(Date.now() - 3 * 3600000);
+            document.getElementById('f_inicio').value = ini.getUTCFullYear() + '-' + String(ini.getUTCMonth() + 1).padStart(2, '0') + '-01';
+            carregarOpcoes();
+            carregar();
+        });
+
+        function hojeISO() { return new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10); }
+        function moeda(v) { return 'AR$ ' + formatMoney(v || 0); }
+        function br(iso) { return iso ? iso.split('-').reverse().join('/') : ''; }
+
+        function carregarOpcoes() {
+            return api('getOpcoesGastos', []).then(function (o) {
+                opcoes = o;
+                var cat = document.getElementById('g_categoria');
+                cat.innerHTML = '<option value="">— escolha —</option>' + o.categorias.map(function (c) { return '<option>' + escapeHtml(c) + '</option>'; }).join('');
+                document.getElementById('f_categoria').innerHTML = '<option value="">Todas</option>' + o.categorias.map(function (c) { return '<option>' + escapeHtml(c) + '</option>'; }).join('');
+                document.getElementById('g_forma').innerHTML = o.formas.map(function (c) { return '<option>' + escapeHtml(c) + '</option>'; }).join('');
+                document.getElementById('lista_fornecedores').innerHTML = o.fornecedores.map(function (c) { return '<option value="' + escapeHtml(c) + '">'; }).join('');
+                document.getElementById('g_venda').innerHTML = '<option value="">— sem venda vinculada —</option>' +
+                    o.vendas.map(function (v) { return '<option value="' + escapeHtml(v.chave) + '" data-total="' + v.totalARS + '">' + escapeHtml(v.texto) + '</option>'; }).join('');
+                mudouCategoria();
+            }).catch(function (e) { mostrarMsg(e.message, true); });
+        }
+
+        function mudouCategoria() {
+            var forn = document.getElementById('g_categoria').value === CAT_FORN;
+            document.getElementById('box_venda').style.display = forn ? 'block' : 'none';
+            if (!forn) document.getElementById('g_venda').value = '';
+            mostrarCalculo();
+        }
+        function mudouMoeda() {
+            document.getElementById('box_cotacao').style.display = document.getElementById('g_moeda').value === 'ARS' ? 'none' : 'block';
+            mostrarCalculo();
+        }
+
+        function mostrarCalculo() {
+            var m = document.getElementById('g_moeda').value;
+            var valor = Number(document.getElementById('g_valor').value) || 0;
+            var cot = m === 'ARS' ? 1 : Number(document.getElementById('g_cotacao').value) || 0;
+            var sel = document.getElementById('g_venda');
+            var opt = sel.options[sel.selectedIndex];
+            var venda = opt && opt.value ? Number(opt.getAttribute('data-total')) : null;
+            var box = document.getElementById('calculo');
+            if (!valor) { box.style.display = 'none'; return; }
+            var ars = valor * cot;
+            var html = m === 'ARS' || cot ? '<div>Valor em ARS<b>' + moeda(ars) + '</b></div>' : '<div>Valor em ARS<b>pela cotação do PDV</b></div>';
+            if (venda !== null) {
+                html += '<div>Valor da venda<b>' + moeda(venda) + '</b></div>';
+                if (m === 'ARS' || cot) {
+                    var lucro = venda - ars;
+                    html += '<div class="destaque">Lucro<b class="' + (lucro >= 0 ? 'positivo' : 'negativo') + '">' + moeda(lucro) + '</b></div>';
+                }
+            }
+            box.innerHTML = html;
+            box.style.display = 'grid';
+        }
+
+        function mostrarMsg(t, erro) {
+            document.getElementById('msg').innerHTML = '<div class="' + (erro ? 'erro' : 'ok') + '">' + escapeHtml(t) + '</div>';
+        }
+
+        function salvar() {
+            var d = {
+                data: document.getElementById('g_data').value,
+                descricao: document.getElementById('g_descricao').value,
+                categoria: document.getElementById('g_categoria').value,
+                fornecedor: document.getElementById('g_fornecedor').value,
+                formaPagamento: document.getElementById('g_forma').value,
+                moeda: document.getElementById('g_moeda').value,
+                valor: document.getElementById('g_valor').value,
+                cotacao: document.getElementById('g_cotacao').value,
+                pagamento: document.getElementById('g_pagamento').value,
+                venda: document.getElementById('g_venda').value,
+                observacao: document.getElementById('g_obs').value,
+                registrarCaixa: document.getElementById('g_caixa').checked
+            };
+            if (!d.descricao.trim() || !d.categoria || !(Number(d.valor) > 0)) { mostrarMsg('Preencha descrição, categoria e valor.', true); return; }
+            var btn = document.getElementById('btn_salvar');
+            btn.disabled = true; btn.innerHTML = '<div class="spinner"></div> Salvando...';
+            api('salvarGasto', [d]).then(function (r) {
+                mostrarMsg('✅ Gasto ' + r.id + ' salvo: ' + moeda(r.valorARS) + (r.lucro !== null ? ' · lucro ' + moeda(r.lucro) : '') + '.', false);
+                ['g_descricao', 'g_fornecedor', 'g_valor', 'g_cotacao', 'g_obs'].forEach(function (id) { document.getElementById(id).value = ''; });
+                document.getElementById('g_venda').value = '';
+                document.getElementById('calculo').style.display = 'none';
+                carregarOpcoes();
+                carregar();
+            }).catch(function (e) { mostrarMsg('⚠️ ' + e.message, true); })
+              .then(function () { btn.disabled = false; btn.innerHTML = '✓ Salvar gasto'; });
+        }
+
+        function carregar() {
+            var filtro = {
+                inicio: document.getElementById('f_inicio').value, fim: document.getElementById('f_fim').value,
+                categoria: document.getElementById('f_categoria').value, pagamento: document.getElementById('f_pagamento').value
+            };
+            document.getElementById('lista').innerHTML = '<div class="vazio"><div class="spinner"></div></div>';
+            api('getGastos', [filtro]).then(function (r) { dados = r; desenhar(); })
+                .catch(function (e) { document.getElementById('lista').innerHTML = '<div class="vazio">' + escapeHtml(e.message) + '</div>'; });
+        }
+
+        function desenhar() {
+            document.getElementById('r_total').textContent = moeda(dados.total);
+            document.getElementById('r_aliquidar').textContent = moeda(dados.aLiquidar);
+            document.getElementById('meses').innerHTML = dados.meses.length ? '<div class="bloco"><h3>📊 Resumo por mês</h3><div class="tabela-rolagem"><table><thead><tr><th>Mês</th><th class="num">Gastos</th><th class="num">Liquidado</th><th class="num">A liquidar</th><th class="num">Vendas vinculadas</th><th class="num">Lucro</th><th>Maiores categorias</th></tr></thead><tbody>' +
+                dados.meses.map(function (m) {
+                    return '<tr><td>' + escapeHtml(m.rotulo) + '</td><td class="num">' + moeda(m.total) + '</td><td class="num">' + moeda(m.liquidado) + '</td><td class="num">' + moeda(m.aLiquidar) +
+                        '</td><td class="num">' + moeda(m.vendas) + '</td><td class="num">' + moeda(m.lucro) + '</td><td>' +
+                        m.categorias.slice(0, 3).map(function (c) { return escapeHtml(c.categoria) + ': ' + moeda(c.valor); }).join('<br>') + '</td></tr>';
+                }).join('') + '</tbody></table></div></div>' : '';
+
+            if (!dados.gastos.length) { document.getElementById('lista').innerHTML = '<div class="bloco"><div class="vazio">Nenhum gasto no período.</div></div>'; atualizarSelecao(); return; }
+            var podeLiq = opcoes && opcoes.podeLiquidar;
+            document.getElementById('lista').innerHTML = '<div class="bloco"><h3>🧾 Gastos' + (podeLiq ? '<button type="button" onclick="selecionarALiquidar()">Selecionar a liquidar</button>' : '') + '</h3><div class="tabela-rolagem"><table><thead><tr>' +
+                (podeLiq ? '<th></th>' : '') + '<th>Data</th><th>Descrição</th><th>Categoria</th><th>Fornecedor</th><th class="num">Valor</th><th class="num">ARS</th><th>Venda vinculada</th><th class="num">Lucro</th><th>Pagamento</th></tr></thead><tbody>' +
+                dados.gastos.map(function (g) {
+                    var tag = g.pagamento === 'Liquidado' ? '<span class="tag pago">Liquidado ' + br(g.dataLiquidacao) + '</span>' : '<span class="tag apagar">A liquidar</span>';
+                    return '<tr>' + (podeLiq ? '<td>' + (g.pagamento === 'A liquidar' ? '<input type="checkbox" class="sel" value="' + escapeHtml(g.id) + '" onchange="atualizarSelecao()" style="width:auto;margin:0;">' : '') + '</td>' : '') +
+                        '<td>' + br(g.data) + '</td><td>' + escapeHtml(g.descricao) + (g.observacao ? '<br><small style="color:#777">' + escapeHtml(g.observacao) + '</small>' : '') + '</td><td>' + escapeHtml(g.categoria) + '</td><td>' + escapeHtml(g.fornecedor) +
+                        '</td><td class="num">' + escapeHtml(g.moeda) + ' ' + formatMoney(g.valor) + '</td><td class="num">' + moeda(g.valorARS) + '</td><td><small>' + escapeHtml(g.vendaDesc) + '</small></td><td class="num">' +
+                        (g.lucro === '' ? '' : '<span class="' + (g.lucro >= 0 ? 'positivo' : 'negativo') + '">' + moeda(g.lucro) + '</span>') + '</td><td>' + tag + '</td></tr>';
+                }).join('') + '</tbody></table></div></div>';
+            atualizarSelecao();
+        }
+
+        function selecionarALiquidar() {
+            document.querySelectorAll('input.sel').forEach(function (c) { c.checked = true; });
+            atualizarSelecao();
+        }
+        function idsSelecionados() {
+            return Array.prototype.map.call(document.querySelectorAll('input.sel:checked'), function (c) { return c.value; });
+        }
+        function atualizarSelecao() {
+            var ids = idsSelecionados();
+            var total = (dados ? dados.gastos : []).filter(function (g) { return ids.indexOf(String(g.id)) !== -1; }).reduce(function (s, g) { return s + g.valorARS; }, 0);
+            document.getElementById('acoes').style.display = ids.length ? 'flex' : 'none';
+            document.getElementById('sel_info').innerHTML = '<b>' + ids.length + '</b> gasto(s) selecionado(s): <b>' + moeda(total) + '</b>';
+        }
+        function liquidarSelecionados() {
+            var ids = idsSelecionados();
+            if (!ids.length || !confirm('Marcar ' + ids.length + ' gasto(s) como liquidado(s) hoje?')) return;
+            var btn = document.getElementById('btn_liquidar');
+            btn.disabled = true;
+            api('liquidarGastos', [{ ids: ids, registrarCaixa: document.getElementById('liq_caixa').checked }])
+                .then(function (r) { alert('✅ ' + r.liquidados + ' gasto(s) liquidado(s): ' + moeda(r.total)); carregar(); })
+                .catch(function (e) { alert('⚠️ ' + e.message); })
+                .then(function () { btn.disabled = false; });
+        }
+    </script>
+</body>
+
+</html>
