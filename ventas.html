@@ -17,7 +17,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="style.css">
-    <script src="script.js?v=5"></script>
+    <script src="script.js?v=7"></script>
 
     <style>
         .form-box {
@@ -141,6 +141,9 @@
                 <button type="button" onclick="fecharPainelServicoAvulso()" style="background:#95a5a6; color:white; margin:0;">Cancelar</button>
             </div>
         </div>
+
+        <label for="data_servico">Data do serviço</label>
+        <input type="date" id="data_servico" title="Dia em que o serviço acontece (opcional)">
 
         <label for="adultos">Adultos</label>
         <input type="number" id="adultos" value="0" title="Quantidade de adultos">
@@ -284,8 +287,8 @@
                         var ativoUpper = String(f.ativo).toUpperCase();
 
                         if (ativoUpper === "SI") {
-                            // Admin/Gerente/SEO podem lançar a venda em nome de qualquer vendedor/gerente ativo.
-                            if (isGestao && (funcaoUpper === "VENDEDOR" || funcaoUpper === "GERENTE")) {
+                            // Admin/Gerente/SEO podem lançar a venda em nome de qualquer funcionário ativo que vende.
+                            if (isGestao && funcaoUpper !== "CAJA") {
                                 var option = document.createElement("option");
                                 option.value = f.nome;
 
@@ -597,6 +600,7 @@
             var valor_cr = Number(document.getElementById("valor_crianca").value) || 0;
             var valor_bb = Number(document.getElementById("valor_bebe").value) || 0;
             var custo_unit = Number(document.getElementById("custo_unitario").value) || 0;
+            var data_servico = document.getElementById("data_servico").value || "";
 
             if (!servico) {
                 alert("Selecione um serviço primeiro.");
@@ -616,6 +620,7 @@
                 valor_cr: valor_cr,
                 valor_bb: valor_bb,
                 custo_unitario: custo_unit,
+                data_servico: data_servico,
                 avulso: flagServicoAvulso
             });
 
@@ -628,6 +633,7 @@
             document.getElementById("valor_crianca").value = "";
             document.getElementById("valor_bebe").value = "";
             document.getElementById("custo_unitario").value = "";
+            document.getElementById("data_servico").value = "";
             flagServicoAvulso = false;
 
             renderizarCarrinho();
@@ -650,6 +656,7 @@
             document.getElementById("valor_crianca").value = item.valor_cr;
             document.getElementById("valor_bebe").value = item.valor_bb;
             document.getElementById("custo_unitario").value = item.custo_unitario;
+            document.getElementById("data_servico").value = item.data_servico || "";
             flagServicoAvulso = !!item.avulso;
 
             // Remove o item do carrinho para evitar duplicação (agora o usuário salva novamente)
@@ -677,7 +684,7 @@
                 var subtotal = (item.adultos * item.valor_ad) + (item.criancas * item.valor_cr) + (item.bebes * item.valor_bb);
                 html += `
                 <div style="display:flex; justify-content:space-between; align-items: center; padding:5px 0; border-bottom:1px solid #eee;">
-                    <span style="flex:1;"><b>${escapeHtml(item.servico)}</b> (${sumPessoas} pax)</span>
+                    <span style="flex:1;"><b>${escapeHtml(item.servico)}</b> (${sumPessoas} pax)${item.data_servico ? ' · ' + escapeHtml(item.data_servico.split('-').reverse().join('/')) : ''}</span>
                     <span style="font-weight:bold;">$ ${subtotal.toFixed(2)}</span>
                     <div style="display:flex;">
                         <button type="button" onclick="editarNoCarrinho(${index})" style="background:#f39c12; margin-left: 10px; width: 25px; height: 25px; border-radius:50%; border:none; color:white; cursor:pointer; display:flex; justify-content:center; align-items:center;" title="Editar item">✏️</button>

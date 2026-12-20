@@ -1,0 +1,197 @@
+<!--
+    =======================================================================================
+    ARQUIVO DO SISTEMA: importar.html
+    DESCRIÇÃO: Importa as vendas e comissões da planilha "Controle de Vendas e Comissões"
+    para o PDV (só Admin e SEO). Primeiro mostra uma prévia com os totais por aba,
+    depois importa. Pode ser rodado de novo: o que já foi importado não se repete.
+    =======================================================================================
+-->
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Importar planilha - PDV Turismo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js?v=7"></script>
+    <style>
+        .box { background: white; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.06); padding: 18px 20px; margin-bottom: 20px; }
+        .box h3 { margin-top: 0; color: #1f4e79; }
+        .box table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .box th { background: #ecf0f1; padding: 8px; text-align: left; font-size: 12px; }
+        .box td { padding: 8px; border-bottom: 1px solid #eee; }
+        .num { text-align: right; white-space: nowrap; }
+        .aviso { background: #fef9e7; border-left: 4px solid #f39c12; padding: 8px 12px; font-size: 13px; margin: 6px 0; }
+        .erro { background: #fdedec; border-left: 4px solid #e74c3c; padding: 10px 14px; }
+        .ok { background: #e8f8f5; border-left: 4px solid #27ae60; padding: 10px 14px; }
+        button.principal { width: auto; background: #27ae60; color: white; padding: 10px 20px; }
+        code { background: #f4f6f7; padding: 2px 6px; border-radius: 4px; }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <h2>📥 Importar planilha de vendas</h2>
+        <div class="user">👤 Carregando...</div>
+    </div>
+
+    <div class="container">
+        <div style="text-align: left; margin-bottom: 20px;">
+            <button type="button" onclick="abrir('index')" style="background-color: #34495e; color: white; padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; width: auto;">
+                ⬅️ Voltar ao Dashboard
+            </button>
+        </div>
+
+        <div class="box">
+            <h3>1. Planilha de origem</h3>
+            <p style="font-size:13px; color:#555; margin-top:0;">
+                Cole o link da planilha "Controle de Vendas e Comissões". A planilha original não é alterada.
+            </p>
+            <input id="url" style="width:100%; box-sizing:border-box;" value="https://docs.google.com/spreadsheets/d/1c-BcERaEO8hy1UU3mwpxUILFyWL0yqaZcjrx5B1D-3c/edit">
+            <button type="button" class="principal" id="btn_previa" onclick="previa()">🔎 Ler planilha</button>
+            <div id="msg_previa" style="margin-top:12px;"></div>
+        </div>
+
+        <div id="etapa2" style="display:none;">
+            <div class="box">
+                <h3>2. Conferência por aba</h3>
+                <p style="font-size:13px; color:#555; margin-top:0;">Estes números devem bater com as abas de cada vendedor na planilha.</p>
+                <div id="conferencia"></div>
+                <div id="avisos"></div>
+            </div>
+
+            <div class="box">
+                <h3>3. Quem é quem no PDV</h3>
+                <p style="font-size:13px; color:#555; margin-top:0;">
+                    Escolha o funcionário do PDV de cada aba. "Criar novo" cadastra a pessoa <b>inativa e sem senha</b>,
+                    com a comissão padrão e a de Closer da aba. Você pode ativar e criar a senha depois, em Funcionarios.
+                </p>
+                <div id="mapa"></div>
+            </div>
+
+            <div class="box">
+                <h3>4. Importar</h3>
+                <label style="display:flex; gap:8px; align-items:flex-start; font-weight:normal;">
+                    <input type="checkbox" id="apagar" style="width:auto; margin-top:3px;" checked>
+                    <span id="apagar_txt"></span>
+                </label>
+                <p style="font-size:13px; color:#555;" id="resumo_import"></p>
+                <button type="button" class="principal" id="btn_importar" onclick="importar()">📥 Importar para o PDV</button>
+                <div id="resultado" style="margin-top:12px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var user = null;
+        var prev = null;
+
+        document.addEventListener('DOMContentLoaded', function () {
+            user = verificarLogin();
+            if (!user) return;
+            var f = String(user.funcao || '').toUpperCase();
+            if (f !== 'ADMIN' && f !== 'SEO') {
+                alert('⛔ Apenas Admin ou SEO podem importar dados.');
+                abrir('index');
+                return;
+            }
+            mostrarUsuario();
+        });
+
+        function moeda(v) { return 'AR$ ' + formatMoney(v || 0); }
+
+        function previa() {
+            var btn = document.getElementById('btn_previa');
+            btn.disabled = true;
+            btn.innerHTML = '<div class="spinner"></div> Lendo...';
+            document.getElementById('msg_previa').innerHTML = '';
+            document.getElementById('etapa2').style.display = 'none';
+            api('previaImportacao', [{ url: document.getElementById('url').value }])
+                .then(function (r) { prev = r; desenharPrevia(); })
+                .catch(function (e) {
+                    document.getElementById('msg_previa').innerHTML = '<div class="erro">' + escapeHtml(e.message) + '</div>';
+                })
+                .then(function () { btn.disabled = false; btn.innerHTML = '🔎 Ler planilha'; });
+        }
+
+        function tabelaConferencia(linhas, comFuncionario) {
+            return '<table><thead><tr><th>Aba</th>' + (comFuncionario ? '<th>No PDV</th>' : '') +
+                '<th class="num">Linhas</th><th class="num">Cópias (Closer)</th><th class="num">Volume</th><th class="num">Comissões</th><th class="num">Pagas</th><th class="num">A pagar</th></tr></thead><tbody>' +
+                linhas.map(function (t) {
+                    return '<tr><td>' + escapeHtml(t.aba) + '</td>' + (comFuncionario ? '<td>' + escapeHtml(t.funcionario) + '</td>' : '') +
+                        '<td class="num">' + t.linhas + '</td><td class="num">' + t.copias + '</td><td class="num">' + moeda(t.volume) +
+                        '</td><td class="num">' + moeda(t.comissoes) + '</td><td class="num">' + moeda(t.pagas) + '</td><td class="num">' + moeda(t.aPagar) + '</td></tr>';
+                }).join('') + '</tbody></table>';
+        }
+
+        function desenharPrevia() {
+            var r = prev;
+            document.getElementById('msg_previa').innerHTML = '<div class="ok">Planilha lida: <b>' + escapeHtml(r.titulo) + '</b>. ' +
+                r.vendas + ' vendas (sem contar as cópias) e ' + r.comissoes + ' comissões.</div>';
+            document.getElementById('conferencia').innerHTML = tabelaConferencia(r.conferencia, false);
+            document.getElementById('avisos').innerHTML = r.avisos.length
+                ? '<p style="margin-bottom:4px;"><b>Avisos (' + r.avisos.length + ')</b></p>' + r.avisos.map(function (a) { return '<div class="aviso">' + escapeHtml(a) + '</div>'; }).join('')
+                : '';
+
+            var opcoes = r.funcionarios.map(function (f) {
+                return { v: f.nome, t: f.nome + ' (' + (f.funcao || '') + (String(f.ativo).toUpperCase() === 'SI' ? '' : ', inativo') + ')' };
+            });
+            document.getElementById('mapa').innerHTML = '<table><thead><tr><th>Aba da planilha</th><th>Comissão</th><th>Funcionário do PDV</th></tr></thead><tbody>' +
+                r.abas.map(function (a) {
+                    var sug = r.mapaSugerido[a.aba] || '';
+                    var pc = function (x) { return x === null || x === undefined ? '—' : (Math.round(x * 10000) / 100) + '%'; };
+                    return '<tr><td><b>' + escapeHtml(a.aba) + '</b></td><td>' + pc(a.comissaoPadrao) + ' · Closer ' + pc(a.comissaoCloser) + '</td><td>' +
+                        '<select class="mapa" data-aba="' + escapeHtml(a.aba) + '" style="margin:0;">' +
+                        '<option value="">— escolha —</option>' +
+                        '<option value="__novo__">➕ Criar novo: ' + escapeHtml(a.aba) + ' (inativo)</option>' +
+                        opcoes.map(function (o) { return '<option value="' + escapeHtml(o.v) + '"' + (o.v === sug ? ' selected' : '') + '>' + escapeHtml(o.t) + '</option>'; }).join('') +
+                        '</select></td></tr>';
+                }).join('') + '</tbody></table>';
+
+            var at = r.vendasAtuaisPdv;
+            document.getElementById('apagar_txt').innerHTML = at.transacoes
+                ? 'Apagar as <b>' + at.transacoes + ' vendas que já estão no PDV</b> (' + at.linhas + ' linhas, total ' + moeda(at.totalARS) + ') e as comissões delas antes de importar. Use quando forem vendas de teste. O caixa não é alterado.'
+                : 'Não há vendas de teste no PDV para apagar.';
+            document.getElementById('apagar').checked = at.transacoes > 0;
+            document.getElementById('apagar').disabled = !at.transacoes;
+            document.getElementById('resumo_import').innerHTML = r.vendasNovas === r.vendas
+                ? 'Serão importadas <b>' + r.vendas + ' vendas</b> e as comissões delas. As vendas importadas não mexem no caixa.'
+                : '<b>' + (r.vendas - r.vendasNovas) + '</b> vendas já foram importadas antes e serão puladas. Novas: <b>' + r.vendasNovas + '</b>.';
+            document.getElementById('etapa2').style.display = 'block';
+        }
+
+        function importar() {
+            var mapa = {};
+            var faltando = [];
+            document.querySelectorAll('select.mapa').forEach(function (s) {
+                var aba = s.getAttribute('data-aba');
+                mapa[aba] = s.value;
+                if (!s.value) faltando.push(aba);
+            });
+            if (faltando.length) { alert('Escolha o funcionário do PDV para: ' + faltando.join(', ')); return; }
+            var apagar = document.getElementById('apagar').checked && !document.getElementById('apagar').disabled;
+            if (!confirm('Importar as vendas da planilha para o PDV?' + (apagar ? '\n\nAs vendas que já estão no PDV serão APAGADAS antes.' : ''))) return;
+
+            var btn = document.getElementById('btn_importar');
+            btn.disabled = true;
+            btn.innerHTML = '<div class="spinner"></div> Importando...';
+            api('executarImportacao', [{ url: document.getElementById('url').value, mapa: mapa, apagarVendasAtuais: apagar }])
+                .then(function (r) {
+                    document.getElementById('resultado').innerHTML = '<div class="ok"><b>Importação concluída.</b><br>' +
+                        'Vendas importadas: <b>' + r.vendasImportadas + '</b> · Comissões: <b>' + r.comissoesImportadas + '</b>' +
+                        (r.vendasApagadas ? ' · Vendas de teste apagadas: <b>' + r.vendasApagadas + '</b>' : '') +
+                        (r.funcionariosCriados.length ? '<br>Funcionários criados (inativos): ' + r.funcionariosCriados.map(escapeHtml).join(', ') : '') +
+                        '<br><br><button type="button" class="principal" onclick="abrir(\'comissoes\')">Ver comissões</button></div>' +
+                        '<h4>Conferência</h4>' + tabelaConferencia(r.conferencia, true);
+                    previa();
+                })
+                .catch(function (e) {
+                    document.getElementById('resultado').innerHTML = '<div class="erro">' + escapeHtml(e.message) + '</div>';
+                })
+                .then(function () { btn.disabled = false; btn.innerHTML = '📥 Importar para o PDV'; });
+        }
+    </script>
+</body>
+
+</html>
