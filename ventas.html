@@ -72,6 +72,11 @@
          ========================================================= -->
     <div class="form-box">
 
+        <div id="wrap_data_reserva" style="display:none;">
+            <label for="data_reserva">Data da reserva</label>
+            <input type="date" id="data_reserva" title="Para lançar uma venda de outro dia. Vazio = hoje.">
+        </div>
+
         <label for="funcionario">Funcionario / Vendedor</label>
         <select id="funcionario" title="Selecione um funcionário">
             <option value="">Carregando funcionários...</option>
@@ -255,6 +260,16 @@
 
             if (isGestao || funcaoLocal === "PROMOTOR") {
                 document.getElementById("area_admin").style.display = "block";
+                // Como no formulário da planilha: data da reserva e valor por pessoa digitáveis.
+                document.getElementById("wrap_data_reserva").style.display = "block";
+                var hoje = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+                document.getElementById("data_reserva").value = hoje;
+                document.getElementById("data_reserva").max = hoje;
+                ["valor_unitario", "valor_crianca", "valor_bebe"].forEach(function (id) {
+                    var el = document.getElementById(id);
+                    el.readOnly = false;
+                    el.title = el.title + " (pode ajustar)";
+                });
             }
 
             // Carregar lista de vendedores e gerentes do Google Sheets
@@ -763,6 +778,7 @@
                 cliente: document.getElementById("cliente_buscar").value,
                 funcionario: document.getElementById("funcionario").value,
                 closer: document.getElementById("closer").value,
+                data_reserva: document.getElementById("data_reserva").value,
                 moeda: document.getElementById("moneda").value,
                 forma_pagamento: document.getElementById("forma_pagamento").value,
                 status: document.getElementById("status").value,
