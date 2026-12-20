@@ -1,0 +1,310 @@
+<!--
+    =======================================================================================
+    ARQUIVO DO SISTEMA: equipe.html
+    DESCRIÇÃO: Seções 2, 3 e 4 do "Formulário de Registro" da planilha de gastos:
+      - Assistência das funcionárias (Presente, Falta, Falta justificada, Folga, Férias, Feriado);
+      - Liquidação de salário do mês (faltas e comissões semanais entram sozinhas);
+      - Comissão semanal paga.
+    Só Admin, Gerente e SEO.
+    =======================================================================================
+-->
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Equipe - PDV Turismo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="gestao.css?v=1">
+    <script src="script.js?v=8"></script>
+</head>
+
+<body>
+    <div class="header">
+        <h2>👥 Equipe</h2>
+        <div class="user">👤 Carregando...</div>
+    </div>
+
+    <div class="container">
+        <div style="text-align: left; margin-bottom: 20px;">
+            <button type="button" class="voltar" onclick="abrir('index')">⬅️ Voltar ao Dashboard</button>
+        </div>
+
+        <div class="abas">
+            <button type="button" id="aba_assistencia" class="ativa" onclick="mostrarAba('assistencia')">2. Assistência</button>
+            <button type="button" id="aba_salario" onclick="mostrarAba('salario')">3. Liquidação de salário</button>
+            <button type="button" id="aba_comissao" onclick="mostrarAba('comissao')">4. Comissão semanal</button>
+        </div>
+
+        <!-- ===================== 2. ASSISTÊNCIA ===================== -->
+        <div id="sec_assistencia">
+            <div class="bloco">
+                <h3>2. Registrar assistência</h3>
+                <div class="corpo">
+                    <div class="form-grid">
+                        <div><label for="a_func">Funcionária</label><select id="a_func" class="sel-func"></select></div>
+                        <div><label for="a_data">Data (ou data inicial)</label><input type="date" id="a_data"></div>
+                        <div><label for="a_fim">Data final (opcional, p/ férias etc.)</label><input type="date" id="a_fim"></div>
+                        <div><label for="a_status">Status</label><select id="a_status"></select></div>
+                        <div class="largo"><label for="a_obs">Observação</label><input id="a_obs"></div>
+                    </div>
+                    <p class="ajuda">Para corrigir um dia, lance a mesma data de novo com o status certo. Só "Falta" desconta no salário.</p>
+                    <div class="linha-botoes"><button type="button" id="btn_assist" onclick="salvarAssistencia()">✓ Salvar assistência</button></div>
+                    <div class="msg" id="msg_assist"></div>
+                </div>
+            </div>
+            <div class="filtros">
+                <div><label for="a_mes">Mês</label><input type="month" id="a_mes"></div>
+                <div><label for="a_ffunc">Funcionária</label><select id="a_ffunc" class="sel-func-todas"></select></div>
+                <button type="button" onclick="carregarAssistencia()">🔍 Ver</button>
+            </div>
+            <div id="assist_resumo"></div>
+            <div id="assist_lista"></div>
+        </div>
+
+        <!-- ===================== 3. LIQUIDAÇÃO ===================== -->
+        <div id="sec_salario" style="display:none;">
+            <div class="bloco">
+                <h3>3. Liquidação de salário (fim do mês)</h3>
+                <div class="corpo">
+                    <div class="form-grid">
+                        <div><label for="s_func">Funcionária</label><select id="s_func" class="sel-func" onchange="preencherSalario()"></select></div>
+                        <div><label for="s_mes">Mês</label><input type="month" id="s_mes"></div>
+                        <div><label for="s_base">Salário base (ARS)</label><input type="number" id="s_base" min="0" step="0.01"></div>
+                        <div><label for="s_dias">Dias úteis (vazio = seg a sex)</label><input type="number" id="s_dias" min="0"></div>
+                        <div><label for="s_extras">Horas extras (ARS)</label><input type="number" id="s_extras" min="0" step="0.01"></div>
+                        <div><label for="s_bonus">Bônus (ARS)</label><input type="number" id="s_bonus" min="0" step="0.01"></div>
+                        <div><label for="s_vales">Adiantamentos / Vales (ARS)</label><input type="number" id="s_vales" min="0" step="0.01"></div>
+                        <div><label for="s_outros">Outros descontos (ARS)</label><input type="number" id="s_outros" min="0" step="0.01"></div>
+                        <div><label for="s_datapag">Data de pagamento</label><input type="date" id="s_datapag"></div>
+                        <div><label for="s_status">Status do pagamento</label><select id="s_status"><option>Pendente</option><option>Pago</option></select></div>
+                        <div class="largo"><label for="s_obs">Observação</label><input id="s_obs"></div>
+                    </div>
+                    <p class="ajuda">Total do mês = salário − faltas + horas extras + comissões semanais + bônus − adiantamentos − descontos. A pagar no fim do mês = total − comissões já pagas. Faltas e comissões semanais entram sozinhas.</p>
+                    <div class="calculo" id="s_calculo" style="display:none;"></div>
+                    <div class="linha-botoes">
+                        <button type="button" onclick="calcularSalario()" style="background:#2980b9;">🧮 Calcular</button>
+                        <button type="button" id="btn_salario" onclick="salvarSalario()" style="background:#8e44ad;">✓ Calcular e salvar</button>
+                        <label><input type="checkbox" id="s_caixa"> Registrar saída no caixa (quando Pago)</label>
+                    </div>
+                    <div class="msg" id="msg_salario"></div>
+                </div>
+            </div>
+            <div class="filtros">
+                <div><label for="s_fmes">Mês</label><input type="month" id="s_fmes"></div>
+                <button type="button" onclick="carregarLiquidacoes()">🔍 Ver</button>
+            </div>
+            <div id="liq_lista"></div>
+        </div>
+
+        <!-- ===================== 4. COMISSÃO SEMANAL ===================== -->
+        <div id="sec_comissao" style="display:none;">
+            <div class="bloco">
+                <h3>4. Comissão semanal paga</h3>
+                <div class="corpo">
+                    <div class="form-grid">
+                        <div><label for="c_func">Funcionária</label><select id="c_func" class="sel-func"></select></div>
+                        <div><label for="c_data">Data do pagamento</label><input type="date" id="c_data"></div>
+                        <div><label for="c_ref">Semana / Período</label><input id="c_ref" placeholder="Ex.: Semana 01/11/2026 a 07/11/2026"></div>
+                        <div><label for="c_valor">Valor da comissão (ARS)</label><input type="number" id="c_valor" min="0" step="0.01"></div>
+                        <div class="largo"><label for="c_obs">Observação</label><input id="c_obs"></div>
+                    </div>
+                    <p class="ajuda">As comissões pagas no mês entram na liquidação: somam no total e são descontadas do valor a pagar no fim do mês. Comissões marcadas como pagas na tela Comissões já entram aqui sozinhas.</p>
+                    <div class="linha-botoes">
+                        <button type="button" id="btn_comissao" onclick="salvarComissao()" style="background:#e67e22;">✓ Salvar comissão</button>
+                        <label><input type="checkbox" id="c_caixa"> Registrar saída no caixa</label>
+                    </div>
+                    <div class="msg" id="msg_comissao"></div>
+                </div>
+            </div>
+            <div class="filtros">
+                <div><label for="c_fmes">Mês</label><input type="month" id="c_fmes"></div>
+                <button type="button" onclick="carregarPagamentos()">🔍 Ver</button>
+            </div>
+            <div id="pag_lista"></div>
+        </div>
+    </div>
+
+    <script>
+        var user = null;
+        var funcionarios = [];
+        var STATUS = ['Presente', 'Falta', 'Falta justificada', 'Folga', 'Férias', 'Feriado'];
+
+        document.addEventListener('DOMContentLoaded', function () {
+            user = protegerPagina('equipe');
+            if (!user) return;
+            var f = String(user.funcao || '').toUpperCase();
+            if (['ADMIN', 'GERENTE', 'SEO'].indexOf(f) === -1) {
+                alert('⛔ Apenas Admin, Gerente ou SEO.');
+                abrir('index');
+                return;
+            }
+            mostrarUsuario();
+            var hoje = hojeISO();
+            var mes = hoje.slice(0, 7);
+            ['a_data', 'c_data'].forEach(function (id) { document.getElementById(id).value = hoje; });
+            ['a_mes', 's_mes', 's_fmes', 'c_fmes'].forEach(function (id) { document.getElementById(id).value = mes; });
+            document.getElementById('a_status').innerHTML = STATUS.map(function (s) { return '<option>' + s + '</option>'; }).join('');
+            api('getOpcoesGastos', []).then(function (o) {
+                funcionarios = o.funcionarios.slice().sort(function (a, b) { return (b.ativo - a.ativo) || a.nome.localeCompare(b.nome); });
+                var ops = funcionarios.map(function (x) { return '<option value="' + escapeHtml(x.nome) + '">' + escapeHtml(x.nome) + (x.ativo ? '' : ' (sem login)') + '</option>'; }).join('');
+                document.querySelectorAll('.sel-func').forEach(function (s) { s.innerHTML = '<option value="">— escolha —</option>' + ops; });
+                document.querySelectorAll('.sel-func-todas').forEach(function (s) { s.innerHTML = '<option value="">Todas</option>' + ops; });
+            }).catch(function (e) { alert(e.message); });
+            carregarAssistencia();
+        });
+
+        function hojeISO() { return new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10); }
+        function moeda(v) { return 'AR$ ' + formatMoney(v || 0); }
+        function br(iso) { return iso ? iso.split('-').reverse().join('/') : ''; }
+        function msg(id, t, erro) { document.getElementById(id).innerHTML = '<div class="' + (erro ? 'erro' : 'ok') + '">' + escapeHtml(t) + '</div>'; }
+        function ocupado(btn, sim, texto) { btn.disabled = sim; btn.innerHTML = sim ? '<div class="spinner"></div> Salvando...' : texto; }
+
+        function mostrarAba(a) {
+            ['assistencia', 'salario', 'comissao'].forEach(function (x) {
+                document.getElementById('sec_' + x).style.display = x === a ? 'block' : 'none';
+                document.getElementById('aba_' + x).className = x === a ? 'ativa' : '';
+            });
+            if (a === 'salario') carregarLiquidacoes();
+            if (a === 'comissao') carregarPagamentos();
+        }
+
+        // ---------------------------------------------------------------- assistência
+        function salvarAssistencia() {
+            var d = { funcionario: val('a_func'), data: val('a_data'), dataFim: val('a_fim'), status: val('a_status'), observacao: val('a_obs') };
+            if (!d.funcionario || !d.data) { msg('msg_assist', 'Escolha a funcionária e a data.', true); return; }
+            var btn = document.getElementById('btn_assist');
+            ocupado(btn, true);
+            api('salvarPresenca', [d]).then(function (r) {
+                msg('msg_assist', '✅ Assistência de ' + r.funcionario + ' salva: ' + r.dias + ' dia(s) como "' + r.status + '"' + (r.corrigidos ? ' (' + r.corrigidos + ' corrigido(s))' : '') + '.');
+                document.getElementById('a_fim').value = ''; document.getElementById('a_obs').value = '';
+                carregarAssistencia();
+            }).catch(function (e) { msg('msg_assist', '⚠️ ' + e.message, true); })
+              .then(function () { ocupado(btn, false, '✓ Salvar assistência'); });
+        }
+
+        function carregarAssistencia() {
+            document.getElementById('assist_lista').innerHTML = '<div class="vazio"><div class="spinner"></div></div>';
+            api('getPresencas', [{ mes: val('a_mes'), funcionario: val('a_ffunc') }]).then(function (r) {
+                document.getElementById('assist_resumo').innerHTML = r.resumo.length ? '<div class="bloco"><h3>📊 Resumo do mês</h3><div class="tabela-rolagem"><table><thead><tr><th>Funcionária</th>' +
+                    STATUS.map(function (s) { return '<th class="num">' + s + '</th>'; }).join('') + '<th class="num">Total</th></tr></thead><tbody>' +
+                    r.resumo.map(function (x) { return '<tr><td>' + escapeHtml(x.funcionario) + '</td>' + STATUS.map(function (s) { return '<td class="num">' + x[s] + '</td>'; }).join('') + '<td class="num">' + x.total + '</td></tr>'; }).join('') +
+                    '</tbody></table></div></div>' : '';
+                document.getElementById('assist_lista').innerHTML = '<div class="bloco"><h3>📅 Dias registrados</h3>' + (r.registros.length ? '<div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Dia</th><th>Funcionária</th><th>Status</th><th>Observação</th></tr></thead><tbody>' +
+                    r.registros.map(function (p) {
+                        var cls = p.status === 'Presente' ? 'pago' : (p.status === 'Falta' ? 'apagar' : 'neutro');
+                        return '<tr><td>' + br(p.data) + '</td><td>' + diaSemana(p.data) + '</td><td>' + escapeHtml(p.funcionario) + '</td><td><span class="tag ' + cls + '">' + escapeHtml(p.status) + '</span></td><td>' + escapeHtml(p.observacao) + '</td></tr>';
+                    }).join('') + '</tbody></table></div>' : '<div class="vazio">Nenhum dia registrado neste mês.</div>') + '</div>';
+            }).catch(function (e) { document.getElementById('assist_lista').innerHTML = '<div class="vazio">' + escapeHtml(e.message) + '</div>'; });
+        }
+        function diaSemana(iso) {
+            var p = iso.split('-');
+            return ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay()];
+        }
+
+        // ---------------------------------------------------------------- liquidação
+        function preencherSalario() {
+            var f = funcionarios.find(function (x) { return x.nome === val('s_func'); });
+            document.getElementById('s_base').value = f && f.salario ? f.salario : '';
+            document.getElementById('s_calculo').style.display = 'none';
+        }
+        function dadosSalario() {
+            return {
+                funcionario: val('s_func'), mes: val('s_mes'), salarioBase: val('s_base'), diasUteis: val('s_dias'),
+                horasExtras: val('s_extras'), bonus: val('s_bonus'), vales: val('s_vales'), outrosDescontos: val('s_outros'),
+                dataPagamento: val('s_datapag'), status: val('s_status'), observacao: val('s_obs'), registrarCaixa: document.getElementById('s_caixa').checked
+            };
+        }
+        function mostrarCalculoSalario(c) {
+            var box = document.getElementById('s_calculo');
+            box.innerHTML = [
+                ['Salário base', moeda(c.salarioBase)], ['Dias úteis', c.diasUteis], ['Faltas (assistência)', c.faltas + ' · justificadas ' + c.faltasJustificadas],
+                ['Valor do dia', moeda(c.valorDia)], ['Desconto por faltas', moeda(c.descontoFaltas)], ['Horas extras', moeda(c.horasExtras)],
+                ['Comissões semanais', moeda(c.comissoesSemanais)], ['Bônus', moeda(c.bonus)], ['Adiantamentos / vales', moeda(c.vales)],
+                ['Outros descontos', moeda(c.outrosDescontos)], ['Total do mês', moeda(c.total)], ['Comissões já pagas', moeda(c.comissoesPagas)]
+            ].map(function (x) { return '<div>' + x[0] + '<b>' + x[1] + '</b></div>'; }).join('') +
+                '<div class="destaque">A pagar no fim do mês<b>' + moeda(c.aPagar) + '</b></div>';
+            box.style.display = 'grid';
+        }
+        function calcularSalario() {
+            var d = dadosSalario();
+            if (!d.funcionario || !d.mes) { msg('msg_salario', 'Escolha a funcionária e o mês.', true); return; }
+            api('calcularLiquidacaoSalario', [d]).then(function (c) {
+                if (!val('s_base')) document.getElementById('s_base').value = c.salarioBase;
+                mostrarCalculoSalario(c);
+                document.getElementById('msg_salario').innerHTML = '';
+            }).catch(function (e) { msg('msg_salario', '⚠️ ' + e.message, true); });
+        }
+        function salvarSalario() {
+            var d = dadosSalario();
+            if (!d.funcionario || !d.mes) { msg('msg_salario', 'Escolha a funcionária e o mês.', true); return; }
+            if (d.status === 'Pago' && !confirm('Salvar a liquidação de ' + d.funcionario + ' como PAGA?')) return;
+            var btn = document.getElementById('btn_salario');
+            ocupado(btn, true);
+            api('salvarLiquidacaoSalario', [d]).then(function (c) {
+                mostrarCalculoSalario(c);
+                msg('msg_salario', '✅ Liquidação de ' + c.funcionario + ' (' + c.rotulo + ') salva: a pagar ' + moeda(c.aPagar) + ' · ' + c.status + '.');
+                carregarLiquidacoes();
+            }).catch(function (e) { msg('msg_salario', '⚠️ ' + e.message, true); })
+              .then(function () { ocupado(btn, false, '✓ Calcular e salvar'); });
+        }
+        function carregarLiquidacoes() {
+            document.getElementById('liq_lista').innerHTML = '<div class="vazio"><div class="spinner"></div></div>';
+            api('getLiquidacoesSalario', [{ mes: val('s_fmes') }]).then(function (r) {
+                if (!r.liquidacoes.length) { document.getElementById('liq_lista').innerHTML = '<div class="bloco"><div class="vazio">Nenhuma liquidação neste mês.</div></div>'; return; }
+                document.getElementById('liq_lista').innerHTML = '<div class="bloco"><h3>💼 Liquidações</h3><div class="tabela-rolagem"><table><thead><tr><th>Mês</th><th>Funcionária</th><th class="num">Salário</th><th class="num">Faltas</th><th class="num">Desc. faltas</th><th class="num">Comissões</th><th class="num">Vales</th><th class="num">Total</th><th class="num">A pagar</th><th>Status</th><th></th></tr></thead><tbody>' +
+                    r.liquidacoes.map(function (l, i) {
+                        return '<tr><td>' + escapeHtml(l.rotulo) + '</td><td>' + escapeHtml(l.funcionario) + '</td><td class="num">' + moeda(l.salarioBase) + '</td><td class="num">' + l.faltas + '</td><td class="num">' + moeda(l.descontoFaltas) +
+                            '</td><td class="num">' + moeda(l.comissoesSemanais) + '</td><td class="num">' + moeda(l.vales) + '</td><td class="num">' + moeda(l.total) + '</td><td class="num"><b>' + moeda(l.aPagar) + '</b></td><td>' +
+                            (l.status === 'Pago' ? '<span class="tag pago">Pago ' + br(l.dataPagamento) + '</span>' : '<span class="tag apagar">Pendente</span>') +
+                            '</td><td><button type="button" style="width:auto;margin:0;padding:4px 10px;font-size:12px;" onclick="editarLiquidacao(' + i + ')">Editar</button></td></tr>';
+                    }).join('') + '<tr class="total"><td colspan="7">Total</td><td class="num">' + moeda(r.totais.total) + '</td><td class="num">' + moeda(r.totais.aPagar) + '</td><td colspan="2"></td></tr></tbody></table></div></div>';
+                window.__liqs = r.liquidacoes;
+            }).catch(function (e) { document.getElementById('liq_lista').innerHTML = '<div class="vazio">' + escapeHtml(e.message) + '</div>'; });
+        }
+        function editarLiquidacao(i) {
+            var l = window.__liqs[i];
+            var set = function (id, v) { document.getElementById(id).value = v === 0 ? '' : v; };
+            document.getElementById('s_func').value = l.funcionario;
+            document.getElementById('s_mes').value = l.mes;
+            set('s_base', l.salarioBase); set('s_dias', l.diasUteis); set('s_extras', l.horasExtras); set('s_bonus', l.bonus);
+            set('s_vales', l.vales); set('s_outros', l.outrosDescontos);
+            document.getElementById('s_datapag').value = l.dataPagamento || '';
+            document.getElementById('s_status').value = l.status;
+            document.getElementById('s_obs').value = l.observacao || '';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            calcularSalario();
+        }
+
+        // ---------------------------------------------------------------- comissão semanal
+        function salvarComissao() {
+            var d = { funcionario: val('c_func'), data: val('c_data'), referencia: val('c_ref'), valor: val('c_valor'), observacao: val('c_obs'), registrarCaixa: document.getElementById('c_caixa').checked };
+            if (!d.funcionario || !(Number(d.valor) > 0)) { msg('msg_comissao', 'Escolha a funcionária e informe o valor.', true); return; }
+            var btn = document.getElementById('btn_comissao');
+            ocupado(btn, true);
+            api('salvarComissaoSemanal', [d]).then(function (r) {
+                msg('msg_comissao', '✅ Comissão de ' + d.funcionario + ' salva (' + r.id + ').');
+                ['c_ref', 'c_valor', 'c_obs'].forEach(function (id) { document.getElementById(id).value = ''; });
+                carregarPagamentos();
+            }).catch(function (e) { msg('msg_comissao', '⚠️ ' + e.message, true); })
+              .then(function () { ocupado(btn, false, '✓ Salvar comissão'); });
+        }
+        function carregarPagamentos() {
+            document.getElementById('pag_lista').innerHTML = '<div class="vazio"><div class="spinner"></div></div>';
+            api('getPagamentosEquipe', [{ mes: val('c_fmes') }]).then(function (r) {
+                var resumo = r.resumo.length ? '<div class="bloco"><h3>📊 Total do mês por pessoa</h3><table><thead><tr><th>Pessoa</th><th class="num">Comissões pagas</th><th class="num">Salários pagos</th></tr></thead><tbody>' +
+                    r.resumo.map(function (x) { return '<tr><td>' + escapeHtml(x.funcionario) + '</td><td class="num">' + moeda(x.comissoes) + '</td><td class="num">' + moeda(x.salarios) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '';
+                document.getElementById('pag_lista').innerHTML = resumo + '<div class="bloco"><h3>💸 Pagamentos do mês</h3>' + (r.pagamentos.length ? '<div class="tabela-rolagem"><table><thead><tr><th>Data</th><th>Pessoa</th><th>Tipo</th><th>Semana / Referência</th><th class="num">Valor</th><th>Observação</th></tr></thead><tbody>' +
+                    r.pagamentos.map(function (p) {
+                        return '<tr><td>' + br(p.data) + '</td><td>' + escapeHtml(p.funcionario) + '</td><td><span class="tag ' + (p.tipo === 'SALARIO' ? 'neutro' : 'pago') + '">' + (p.tipo === 'SALARIO' ? 'Salário' : 'Comissão') + '</span></td><td>' +
+                            escapeHtml(p.referencia) + '</td><td class="num">' + moeda(p.valor) + '</td><td>' + escapeHtml(p.observacao) + '</td></tr>';
+                    }).join('') + '<tr class="total"><td colspan="4">Total</td><td class="num">' + moeda(r.total) + '</td><td></td></tr></tbody></table></div>' : '<div class="vazio">Nenhum pagamento neste mês.</div>') + '</div>';
+            }).catch(function (e) { document.getElementById('pag_lista').innerHTML = '<div class="vazio">' + escapeHtml(e.message) + '</div>'; });
+        }
+
+        function val(id) { return document.getElementById(id).value; }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,86 @@
+<!--
+    =======================================================================================
+    ARQUIVO DO SISTEMA: fluxo.html
+    DESCRIÇÃO: Fluxo de caixa por mês (aba "Fluxo de Caixa" da planilha de gastos).
+    Entradas = vendas confirmadas. Saídas = gastos liquidados + comissões pagas + salários pagos.
+    Mostra o saldo do mês, o que falta liquidar/pagar, o saldo projetado e o acumulado.
+    Só Admin, Gerente e SEO.
+    =======================================================================================
+-->
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Fluxo de caixa - PDV Turismo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="gestao.css?v=1">
+    <script src="script.js?v=8"></script>
+</head>
+
+<body>
+    <div class="header">
+        <h2>💹 Fluxo de caixa</h2>
+        <div class="user">👤 Carregando...</div>
+    </div>
+
+    <div class="container">
+        <div style="text-align: left; margin-bottom: 20px;">
+            <button type="button" class="voltar" onclick="abrir('index')">⬅️ Voltar ao Dashboard</button>
+        </div>
+        <p class="ajuda" style="margin-bottom:16px;">Entradas = vendas confirmadas, pela data da reserva (as pendentes aparecem à parte e as canceladas ficam de fora).
+            Saídas = gastos liquidados, comissões pagas e salários pagos. Saldo projetado = saldo do mês − gastos a liquidar − comissões e salários a pagar.</p>
+        <div class="resumo">
+            <div class="card-info"><h3>Saldo acumulado</h3><div class="value" id="r_acumulado">—</div></div>
+            <div class="card-info" style="border-left-color:#27ae60;"><h3>Entradas do mês</h3><div class="value" id="r_entradas">—</div></div>
+            <div class="card-info" style="border-left-color:#e74c3c;"><h3>Saídas do mês</h3><div class="value" id="r_saidas">—</div></div>
+        </div>
+        <div id="meses"><div class="vazio"><div class="spinner"></div></div></div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var user = protegerPagina('fluxo');
+            if (!user) return;
+            mostrarUsuario();
+            api('getFluxoCaixa', []).then(desenhar).catch(function (e) {
+                document.getElementById('meses').innerHTML = '<div class="bloco"><div class="vazio">' + escapeHtml(e.message) + '</div></div>';
+            });
+        });
+
+        function moeda(v) { return 'AR$ ' + formatMoney(v || 0); }
+        function sinal(v) { return '<span class="' + (v >= 0 ? 'positivo' : 'negativo') + '">' + moeda(v) + '</span>'; }
+
+        function desenhar(r) {
+            if (!r.meses.length) { document.getElementById('meses').innerHTML = '<div class="bloco"><div class="vazio">Ainda não há movimento.</div></div>'; return; }
+            var atual = r.meses[0];
+            document.getElementById('r_acumulado').innerHTML = sinal(atual.acumulado);
+            document.getElementById('r_entradas').textContent = moeda(atual.entradas);
+            document.getElementById('r_saidas').textContent = moeda(atual.saidas);
+            document.getElementById('meses').innerHTML = r.meses.map(function (m) {
+                var linha = function (t, v, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + t + '</td><td class="num">' + v + '</td></tr>'; };
+                return '<div class="bloco"><h3>📅 ' + escapeHtml(m.rotulo.charAt(0).toUpperCase() + m.rotulo.slice(1)) + '</h3><table><tbody>' +
+                    '<tr><th>Entradas</th><th class="num">ARS</th></tr>' +
+                    linha('Vendas confirmadas', moeda(m.entradas)) +
+                    linha('<span style="color:#777">Vendas pendentes (informativo)</span>', '<span style="color:#777">' + moeda(m.naoRecebidas) + '</span>') +
+                    '<tr><th>Saídas</th><th class="num">ARS</th></tr>' +
+                    linha('Fornecedores / Passeios pagos (liquidados)', moeda(m.fornecedores)) +
+                    linha('Outros gastos pagos', moeda(m.outrosGastos)) +
+                    linha('Comissões pagas', moeda(m.comissoes)) +
+                    linha('Salários pagos', moeda(m.salarios)) +
+                    linha('Total de saídas', moeda(m.saidas), 'total') +
+                    '<tr><th>Resultado</th><th class="num">ARS</th></tr>' +
+                    linha('<b>Saldo do mês</b>', '<b>' + sinal(m.saldo) + '</b>') +
+                    linha('Gastos a liquidar', moeda(m.aLiquidar)) +
+                    linha('Comissões a pagar', moeda(m.comissoesAPagar)) +
+                    linha('Salários a pagar', moeda(m.salariosAPagar)) +
+                    linha('Saldo projetado', sinal(m.saldoProjetado)) +
+                    linha('<b>Saldo acumulado</b>', '<b>' + sinal(m.acumulado) + '</b>', 'total') +
+                    '</tbody></table></div>';
+            }).join('');
+        }
+    </script>
+</body>
+
+</html>

@@ -14,7 +14,7 @@
     <title>Importar planilha - PDV Turismo</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="style.css">
-    <script src="script.js?v=7"></script>
+    <script src="script.js?v=8"></script>
     <style>
         .box { background: white; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.06); padding: 18px 20px; margin-bottom: 20px; }
         .box h3 { margin-top: 0; color: #1f4e79; }
@@ -32,7 +32,7 @@
 
 <body>
     <div class="header">
-        <h2>📥 Importar planilha de vendas</h2>
+        <h2>📥 Importar planilhas</h2>
         <div class="user">👤 Carregando...</div>
     </div>
 
@@ -43,6 +43,7 @@
             </button>
         </div>
 
+        <h2 style="color:#1f4e79; margin:0 0 12px;">A. Controle de Vendas e Comissões</h2>
         <div class="box">
             <h3>1. Planilha de origem</h3>
             <p style="font-size:13px; color:#555; margin-top:0;">
@@ -79,6 +80,35 @@
                 <p style="font-size:13px; color:#555;" id="resumo_import"></p>
                 <button type="button" class="principal" id="btn_importar" onclick="importar()">📥 Importar para o PDV</button>
                 <div id="resultado" style="margin-top:12px;"></div>
+            </div>
+        </div>
+
+        <h2 style="color:#1f4e79; margin:30px 0 12px;">B. Controle de Gasto</h2>
+        <div class="box">
+            <h3>1. Planilha de origem</h3>
+            <p style="font-size:13px; color:#555; margin-top:0;">
+                Importa os gastos, a assistência, as liquidações de salário e as comissões semanais pagas. A planilha original não é alterada.
+                Importe a planilha de vendas (A) antes, para os gastos acharem as vendas vinculadas.
+            </p>
+            <input id="url_g" style="width:100%; box-sizing:border-box;" value="https://docs.google.com/spreadsheets/d/1wZNnBk5CUmj2OYJW_Zyh6pU5kIq1O7EjhaddT7BoSro/edit">
+            <button type="button" class="principal" id="btn_previa_g" onclick="previaG()">🔎 Ler planilha</button>
+            <div id="msg_previa_g" style="margin-top:12px;"></div>
+        </div>
+        <div id="etapa2_g" style="display:none;">
+            <div class="box">
+                <h3>2. Conferência</h3>
+                <div id="conferencia_g"></div>
+            </div>
+            <div class="box">
+                <h3>3. Quem é quem no PDV</h3>
+                <p style="font-size:13px; color:#555; margin-top:0;">"Criar novo" cadastra a pessoa <b>inativa e sem senha</b>.</p>
+                <div id="mapa_g"></div>
+            </div>
+            <div class="box">
+                <h3>4. Importar</h3>
+                <p style="font-size:13px; color:#555;" id="resumo_g"></p>
+                <button type="button" class="principal" id="btn_importar_g" onclick="importarG()">📥 Importar para o PDV</button>
+                <div id="resultado_g" style="margin-top:12px;"></div>
             </div>
         </div>
     </div>
@@ -189,6 +219,73 @@
                 .catch(function (e) {
                     document.getElementById('resultado').innerHTML = '<div class="erro">' + escapeHtml(e.message) + '</div>';
                 })
+                .then(function () { btn.disabled = false; btn.innerHTML = '📥 Importar para o PDV'; });
+        }
+
+        // ---------------------------------------------------------------- B. planilha de gastos
+        var prevG = null;
+        function previaG() {
+            var btn = document.getElementById('btn_previa_g');
+            btn.disabled = true;
+            btn.innerHTML = '<div class="spinner"></div> Lendo...';
+            document.getElementById('msg_previa_g').innerHTML = '';
+            document.getElementById('etapa2_g').style.display = 'none';
+            api('previaImportacaoGastos', [{ url: document.getElementById('url_g').value }])
+                .then(function (r) { prevG = r; desenharPreviaG(); })
+                .catch(function (e) { document.getElementById('msg_previa_g').innerHTML = '<div class="erro">' + escapeHtml(e.message) + '</div>'; })
+                .then(function () { btn.disabled = false; btn.innerHTML = '🔎 Ler planilha'; });
+        }
+        function desenharPreviaG() {
+            var r = prevG, c = r.contagem;
+            document.getElementById('msg_previa_g').innerHTML = '<div class="ok">Planilha lida: <b>' + escapeHtml(r.titulo) + '</b>. ' +
+                c.gastos + ' gastos, ' + c.presencas + ' dias de assistência, ' + c.liquidacoes + ' liquidações de salário e ' + c.semanais + ' comissões semanais pagas.</div>';
+            document.getElementById('conferencia_g').innerHTML =
+                '<p style="margin:0 0 6px;"><b>Gastos por mês</b></p><table><thead><tr><th>Mês</th><th class="num">Gastos</th><th class="num">Total (ARS)</th><th class="num">A liquidar</th></tr></thead><tbody>' +
+                r.gastosPorMes.map(function (m) { return '<tr><td>' + escapeHtml(m.rotulo) + '</td><td class="num">' + m.gastos + '</td><td class="num">' + moeda(m.total) + '</td><td class="num">' + moeda(m.aLiquidar) + '</td></tr>'; }).join('') +
+                '</tbody></table><p style="margin:14px 0 6px;"><b>Liquidações de salário</b></p><table><thead><tr><th>Mês</th><th>Funcionária</th><th class="num">Total</th><th class="num">A pagar</th><th>Status</th></tr></thead><tbody>' +
+                r.liquidacoes.map(function (l) { return '<tr><td>' + escapeHtml(l.rotulo) + '</td><td>' + escapeHtml(l.nome) + '</td><td class="num">' + moeda(l.total) + '</td><td class="num">' + moeda(l.aPagar) + '</td><td>' + escapeHtml(l.status) + '</td></tr>'; }).join('') +
+                '</tbody></table>';
+            var opcoes = r.funcionarios.map(function (f) {
+                return '<option value="' + escapeHtml(f.nome) + '">' + escapeHtml(f.nome + ' (' + (f.funcao || '') + (String(f.ativo).toUpperCase() === 'SI' ? '' : ', inativo') + ')') + '</option>';
+            });
+            document.getElementById('mapa_g').innerHTML = '<table><thead><tr><th>Nome na planilha</th><th class="num">Comissões pagas</th><th class="num">Dias de assistência</th><th>Funcionário do PDV</th></tr></thead><tbody>' +
+                r.porPessoa.map(function (p) {
+                    var sug = r.mapaSugerido[p.nome] || '';
+                    return '<tr><td><b>' + escapeHtml(p.nome) + '</b></td><td class="num">' + moeda(p.comissoes) + '</td><td class="num">' + p.diasAssistencia + '</td><td>' +
+                        '<select class="mapa_g" data-nome="' + escapeHtml(p.nome) + '" style="margin:0;"><option value="">— escolha —</option>' +
+                        '<option value="__novo__">➕ Criar novo: ' + escapeHtml(p.nome) + ' (inativo)</option>' +
+                        opcoes.map(function (o) { return o.replace('value="' + escapeHtml(sug) + '"', 'value="' + escapeHtml(sug) + '" selected'); }).join('') +
+                        '</select></td></tr>';
+                }).join('') + '</tbody></table>';
+            var novos = c.gastosNovos + c.presencasNovas + c.liquidacoesNovas + c.semanaisNovas;
+            var total = c.gastos + c.presencas + c.liquidacoes + c.semanais;
+            document.getElementById('resumo_g').innerHTML = novos === total
+                ? 'Tudo será importado. Os gastos não mexem no caixa do PDV.'
+                : '<b>' + (total - novos) + '</b> registros já foram importados antes e serão pulados. Novos: <b>' + novos + '</b>.';
+            document.getElementById('etapa2_g').style.display = 'block';
+        }
+        function importarG() {
+            var mapa = {}, faltando = [];
+            document.querySelectorAll('select.mapa_g').forEach(function (s) {
+                mapa[s.getAttribute('data-nome')] = s.value;
+                if (!s.value) faltando.push(s.getAttribute('data-nome'));
+            });
+            if (faltando.length) { alert('Escolha quem é no PDV: ' + faltando.join(', ')); return; }
+            if (!confirm('Importar os gastos, a assistência e as liquidações para o PDV?')) return;
+            var btn = document.getElementById('btn_importar_g');
+            btn.disabled = true;
+            btn.innerHTML = '<div class="spinner"></div> Importando...';
+            api('executarImportacaoGastos', [{ url: document.getElementById('url_g').value, mapa: mapa }])
+                .then(function (r) {
+                    document.getElementById('resultado_g').innerHTML = '<div class="ok"><b>Importação concluída.</b><br>' +
+                        'Gastos: <b>' + r.gastos + '</b> · Dias de assistência: <b>' + r.presencas + '</b> · Liquidações: <b>' + r.liquidacoes + '</b> · ' +
+                        'Comissões semanais: <b>' + r.comissoesSemanais + '</b> · Salários pagos: <b>' + r.salariosPagos + '</b>' +
+                        (r.funcionariosCriados.length ? '<br>Funcionários criados (inativos): ' + r.funcionariosCriados.map(escapeHtml).join(', ') : '') +
+                        '<br><br><button type="button" class="principal" onclick="abrir(\'gastos\')">Ver gastos</button> <button type="button" class="principal" onclick="abrir(\'fluxo\')">Ver fluxo de caixa</button></div>' +
+                        (r.avisos.length ? '<p><b>Avisos (' + r.avisos.length + ')</b></p>' + r.avisos.map(function (a) { return '<div class="aviso">' + escapeHtml(a) + '</div>'; }).join('') : '');
+                    previaG();
+                })
+                .catch(function (e) { document.getElementById('resultado_g').innerHTML = '<div class="erro">' + escapeHtml(e.message) + '</div>'; })
                 .then(function () { btn.disabled = false; btn.innerHTML = '📥 Importar para o PDV'; });
         }
     </script>

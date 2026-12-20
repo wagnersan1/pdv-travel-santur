@@ -76,7 +76,22 @@ function api(fn, args) {
         'getLiquidacao':          '/api/comissoes/liquidacao',
         'pagarComissoes':         '/api/comissoes/pagar',
         'previaImportacao':       '/api/importar/vendas/previa',
-        'executarImportacao':     '/api/importar/vendas/executar'
+        'executarImportacao':     '/api/importar/vendas/executar',
+        'getOpcoesGastos':        '/api/gastos/opcoes',
+        'getGastos':              '/api/gastos/lista',
+        'salvarGasto':            '/api/gastos/salvar',
+        'liquidarGastos':         '/api/gastos/liquidar',
+        'apagarGasto':            '/api/gastos/apagar',
+        'salvarPresenca':         '/api/equipe/presenca/salvar',
+        'getPresencas':           '/api/equipe/presenca/lista',
+        'calcularLiquidacaoSalario': '/api/equipe/liquidacao/calcular',
+        'salvarLiquidacaoSalario':   '/api/equipe/liquidacao/salvar',
+        'getLiquidacoesSalario':  '/api/equipe/liquidacao/lista',
+        'salvarComissaoSemanal':  '/api/equipe/comissao/salvar',
+        'getPagamentosEquipe':    '/api/equipe/pagamentos',
+        'getFluxoCaixa':          '/api/fluxo',
+        'previaImportacaoGastos': '/api/importar/gastos/previa',
+        'executarImportacaoGastos': '/api/importar/gastos/executar'
     };
 
     var path = routeMap[fn] || ('/api/' + fn);
@@ -112,7 +127,20 @@ function api(fn, args) {
         'getLiquidacao':       ['filtro'],
         'pagarComissoes':      ['d'],
         'previaImportacao':    ['d'],
-        'executarImportacao':  ['d']
+        'executarImportacao':  ['d'],
+        'getGastos':           ['filtro'],
+        'salvarGasto':         ['d'],
+        'liquidarGastos':      ['d'],
+        'apagarGasto':         ['id'],
+        'salvarPresenca':      ['d'],
+        'getPresencas':        ['filtro'],
+        'calcularLiquidacaoSalario': ['d'],
+        'salvarLiquidacaoSalario':   ['d'],
+        'getLiquidacoesSalario': ['filtro'],
+        'salvarComissaoSemanal': ['d'],
+        'getPagamentosEquipe': ['filtro'],
+        'previaImportacaoGastos': ['d'],
+        'executarImportacaoGastos': ['d']
     };
     
     var names = argNames[fn] || [];
@@ -162,7 +190,10 @@ var PAGINAS_SISTEMA = [
     { key: 'dashboardEmpresa', label: 'Dashboard Empresa' },
     { key: 'listaVentas',      label: 'Reportes (Histórico)' },
     { key: 'painel',           label: 'Painel Avançado' },
-    { key: 'comissoes',        label: 'Comissões (Liquidação)' }
+    { key: 'comissoes',        label: 'Comissões (Liquidação)' },
+    { key: 'gastos',           label: 'Gastos' },
+    { key: 'equipe',           label: 'Equipe (Assistência e Salários)' },
+    { key: 'fluxo',            label: 'Fluxo de Caixa' }
 ];
 
 /** Páginas que todo funcionário vê: o próprio painel e as próprias comissões. */
