@@ -13,7 +13,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="style.css">
-    <script src="script.js?v=8"></script>
+    <script src="script.js?v=9"></script>
 
     <style>
         /* ---- KPI CARDS ---- */
@@ -284,6 +284,7 @@
                             <th style="text-align:right">Comissão</th>
                             <th>Pagamento</th>
                             <th>Status</th>
+                            <th class="so-gestao" style="display:none"></th>
                         </tr>
                     </thead>
                     <tbody id="tablaVentas">
@@ -312,6 +313,7 @@
         // ===================================================================
         var _user       = null;
         var _isVendedor = false;
+        var _isGestao = false;
 
         // ===================================================================
         // 1. GUARDA DE SESSÃO E PERMISSÃO (executa imediatamente)
@@ -328,6 +330,8 @@
             _user = u;
             var funcao = (u.funcao || "").toUpperCase();
             _isVendedor = (funcao === "VENDEDOR" || funcao === "PROMOTOR");
+            _isGestao = (funcao === "ADMIN" || funcao === "GERENTE" || funcao === "SEO");
+            if (_isGestao) document.querySelectorAll('.so-gestao').forEach(function (el) { el.style.display = ''; });
 
             // Exibir usuário logado no header
             document.getElementById("userDisplay").innerHTML =
@@ -402,6 +406,23 @@
         // ===================================================================
         // 3. CONSULTA AO BACKEND
         // ===================================================================
+        // Excluir venda (só gestão): apaga todas as linhas da transação e as comissões ligadas.
+        function excluirVenda(id, confirmarPago) {
+            if (!confirmarPago && !confirm('Excluir a venda ' + id + ' inteira (todos os serviços dela) e as comissões ligadas?\n\nSe ela foi lançada pelo PDV, o valor sai do caixa como estorno.')) return;
+            api('apagarVenda', [{ id: id, confirmarPago: !!confirmarPago }])
+                .then(function (r) {
+                    alert('✅ Venda ' + r.id + ' excluída (' + r.itens + ' serviço(s), ' + r.comissoes + ' comissão(ões))' + (r.estorno ? '. Estorno no caixa: ' + r.moeda + ' ' + fNum(r.estorno) : '') + '.');
+                    aplicarFiltro();
+                })
+                .catch(function (e) {
+                    if (/^PAGA:/.test(e.message)) {
+                        if (confirm('⚠️ ' + e.message.replace(/^PAGA:\s*/, ''))) excluirVenda(id, true);
+                        return;
+                    }
+                    alert('⚠️ ' + e.message);
+                });
+        }
+
         function aplicarFiltro() {
             // Mostrar estado de loading
             document.getElementById("tablaVentas").innerHTML =
@@ -482,6 +503,7 @@
                     '<td class="num">'                                   + fNum(comissao)     + '</td>' +
                     '<td>'                                               + esc(v.pagamento || '—') + '</td>' +
                     '<td><span class="badge ' + badgeClass + '">'       + statusLabel         + '</span></td>' +
+                    (_isGestao ? '<td><button type="button" title="Excluir a venda ' + esc(v.id) + '" style="width:auto;margin:0;padding:3px 8px;background:#c0392b;font-size:12px;" onclick="excluirVenda(\'' + esc(v.id) + '\')">🗑️</button></td>' : '') +
                     '</tr>';
             });
 

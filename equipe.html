@@ -17,7 +17,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="gestao.css?v=1">
-    <script src="script.js?v=8"></script>
+    <script src="script.js?v=9"></script>
 </head>
 
 <body>
@@ -257,7 +257,7 @@
                     r.liquidacoes.map(function (l, i) {
                         return '<tr><td>' + escapeHtml(l.rotulo) + '</td><td>' + escapeHtml(l.funcionario) + '</td><td class="num">' + moeda(l.salarioBase) + '</td><td class="num">' + l.faltas + '</td><td class="num">' + moeda(l.descontoFaltas) +
                             '</td><td class="num">' + moeda(l.comissoesSemanais) + '</td><td class="num">' + moeda(l.vales) + '</td><td class="num">' + moeda(l.total) + '</td><td class="num"><b>' + moeda(l.aPagar) + '</b></td><td>' +
-                            (l.status === 'Pago' ? '<span class="tag pago">Pago ' + br(l.dataPagamento) + '</span>' : '<span class="tag apagar">Pendente</span>') +
+                            (l.status === 'Pago' ? '<span class="tag pago">Pago ' + br(l.dataPagamento) + '</span>' : '<span class="tag apagar">Pendente</span>' + (l.recalculada ? '<br><small style="color:#e67e22">recalculada com a assistência e as comissões atuais</small>' : '')) +
                             '</td><td><button type="button" style="width:auto;margin:0;padding:4px 10px;font-size:12px;" onclick="editarLiquidacao(' + i + ')">Editar</button></td></tr>';
                     }).join('') + '<tr class="total"><td colspan="7">Total</td><td class="num">' + moeda(r.totais.total) + '</td><td class="num">' + moeda(r.totais.aPagar) + '</td><td colspan="2"></td></tr></tbody></table></div></div>';
                 window.__liqs = r.liquidacoes;
