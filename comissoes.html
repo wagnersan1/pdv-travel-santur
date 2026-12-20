@@ -1,0 +1,219 @@
+<!--
+    =======================================================================================
+    ARQUIVO DO SISTEMA: comissoes.html
+    DESCRIÇÃO: Liquidação de comissões por pessoa, semana a semana (domingo a sábado,
+    pela data da reserva), com resumo do mês. Substitui as abas de vendedor da planilha
+    "Controle de Vendas e Comissões".
+    - Cada funcionário vê só as próprias comissões (como vendedor e como Closer).
+    - Admin/Gerente/SEO escolhem a pessoa e marcam comissões como pagas.
+    =======================================================================================
+-->
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Comissões - PDV Turismo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js?v=7"></script>
+    <style>
+        .filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: white; padding: 15px 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.06); margin-bottom: 20px; }
+        .filtros label { display: block; font-size: 12px; font-weight: bold; color: #555; margin-bottom: 4px; }
+        .filtros select, .filtros input { margin: 0; min-width: 160px; }
+        .filtros button { width: auto; margin: 0; background: #27ae60; color: white; padding: 10px 18px; }
+        .resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .resumo .card-info { background: white; padding: 15px 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); border-left: 5px solid #2980b9; }
+        .resumo .card-info h3 { margin: 0; font-size: 13px; color: #666; text-transform: uppercase; }
+        .resumo .card-info .value { font-size: 22px; font-weight: bold; margin-top: 6px; }
+        .bloco { background: white; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.06); margin-bottom: 20px; overflow: hidden; }
+        .bloco h3 { margin: 0; padding: 12px 16px; background: #1f4e79; color: white; font-size: 15px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .bloco h3 button { width: auto; margin: 0; padding: 6px 12px; font-size: 13px; background: #27ae60; color: white; }
+        .bloco table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .bloco th { background: #ecf0f1; padding: 8px; text-align: left; font-size: 12px; }
+        .bloco td { padding: 8px; border-bottom: 1px solid #eee; }
+        .bloco td.num, .bloco th.num { text-align: right; white-space: nowrap; }
+        .liq { display: flex; flex-wrap: wrap; gap: 20px; padding: 10px 16px; background: #f8f9fa; font-size: 13px; font-weight: bold; }
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold; }
+        .tag.pago { background: #d5f5e3; color: #1e8449; }
+        .tag.apagar { background: #fadbd8; color: #c0392b; }
+        .tag.closer { background: #e8daef; color: #6c3483; }
+        .acoes { position: sticky; bottom: 0; background: white; padding: 12px 16px; border-top: 2px solid #27ae60; display: none; align-items: center; gap: 15px; flex-wrap: wrap; box-shadow: 0 -4px 10px rgba(0,0,0,0.08); }
+        .acoes button { width: auto; margin: 0; background: #27ae60; color: white; padding: 10px 18px; }
+        .vazio { text-align: center; color: #888; padding: 40px; background: white; border-radius: 10px; }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <h2>🤝 Comissões</h2>
+        <div class="user">👤 Carregando...</div>
+    </div>
+
+    <div class="container">
+        <div style="text-align: left; margin-bottom: 20px;">
+            <button type="button" onclick="abrir('index')" style="background-color: #34495e; color: white; padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; width: auto;">
+                ⬅️ Voltar ao Dashboard
+            </button>
+        </div>
+
+        <div class="filtros">
+            <div id="box_pessoa" style="display:none;">
+                <label for="pessoa">Pessoa</label>
+                <select id="pessoa"></select>
+            </div>
+            <div>
+                <label for="inicio">Reserva de</label>
+                <input type="date" id="inicio">
+            </div>
+            <div>
+                <label for="fim">Até</label>
+                <input type="date" id="fim">
+            </div>
+            <button type="button" onclick="carregar()">🔍 Filtrar</button>
+        </div>
+
+        <div class="resumo">
+            <div class="card-info"><h3>Volume vendido</h3><div class="value" id="r_volume">—</div></div>
+            <div class="card-info" style="border-left-color:#27ae60;"><h3>Comissões pagas</h3><div class="value" id="r_pagas">—</div></div>
+            <div class="card-info" style="border-left-color:#e74c3c;"><h3>Comissões a pagar</h3><div class="value" id="r_apagar">—</div></div>
+        </div>
+
+        <div id="meses"></div>
+        <div id="semanas"><div class="vazio">Carregando...</div></div>
+    </div>
+
+    <div class="acoes" id="acoes">
+        <span id="sel_info"></span>
+        <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:13px;">
+            <input type="checkbox" id="registrar_caixa" style="width:auto; margin:0;"> Registrar saída no caixa (ARS)
+        </label>
+        <button type="button" id="btn_pagar" onclick="pagarSelecionadas()">✅ Marcar como pagas</button>
+    </div>
+
+    <script>
+        var user = null;
+        var dados = null;
+        var podePagar = false;
+
+        document.addEventListener('DOMContentLoaded', function () {
+            user = protegerPagina('comissoes');
+            if (!user) return;
+            mostrarUsuario();
+            carregar();
+        });
+
+        function moeda(v) { return 'AR$ ' + formatMoney(v || 0); }
+        function dataBR(iso) { return iso ? iso.split('-').reverse().join('/') : ''; }
+
+        function carregar() {
+            var sel = document.getElementById('pessoa');
+            var filtro = {
+                beneficiario: sel.value || (dados ? '' : user.nome),
+                inicio: document.getElementById('inicio').value,
+                fim: document.getElementById('fim').value
+            };
+            document.getElementById('semanas').innerHTML = '<div class="vazio">Carregando...</div>';
+            api('getLiquidacao', [filtro]).then(function (r) {
+                dados = r;
+                podePagar = !!r.podePagar;
+                if (podePagar) {
+                    document.getElementById('box_pessoa').style.display = 'block';
+                    var atual = r.beneficiario;
+                    sel.innerHTML = '<option value="">Todas as pessoas</option>' + r.pessoas.map(function (p) {
+                        return '<option value="' + escapeHtml(p) + '"' + (p === atual ? ' selected' : '') + '>' + escapeHtml(p) + '</option>';
+                    }).join('');
+                }
+                desenhar();
+            }).catch(function (e) {
+                document.getElementById('semanas').innerHTML = '<div class="vazio">Erro: ' + escapeHtml(e.message) + '</div>';
+            });
+        }
+
+        function desenhar() {
+            var r = dados;
+            document.getElementById('r_volume').textContent = moeda(r.total.volume);
+            document.getElementById('r_pagas').textContent = moeda(r.total.pagas);
+            document.getElementById('r_apagar').textContent = moeda(r.total.aPagar);
+
+            var nomesMes = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+            document.getElementById('meses').innerHTML = r.meses.length ? (
+                '<div class="bloco"><h3>📊 Resumo por mês</h3><table><thead><tr><th>Mês</th><th class="num">Vendido</th><th class="num">Comissões pagas</th><th class="num">Comissões a pagar</th></tr></thead><tbody>' +
+                r.meses.map(function (m) {
+                    return '<tr><td>' + nomesMes[Number(m.mes.slice(0, 2)) - 1] + ' ' + m.mes.slice(3) + '</td><td class="num">' + moeda(m.volume) +
+                        '</td><td class="num">' + moeda(m.pagas) + '</td><td class="num">' + moeda(m.aPagar) + '</td></tr>';
+                }).join('') + '</tbody></table></div>') : '';
+
+            if (!r.semanas.length) {
+                document.getElementById('semanas').innerHTML = '<div class="vazio">Nenhuma comissão no período.</div>';
+                atualizarSelecao();
+                return;
+            }
+            var todos = !r.beneficiario;
+            var html = r.semanas.slice().reverse().map(function (s) {
+                var temAPagar = s.itens.some(function (c) { return c.status !== 'Pago'; });
+                var linhas = s.itens.map(function (c) {
+                    var check = podePagar && c.status !== 'Pago'
+                        ? '<input type="checkbox" class="sel" data-id="' + escapeHtml(c.id) + '" data-valor="' + c.valor + '" data-semana="' + s.iso + '" onchange="atualizarSelecao()" style="width:auto;margin:0;">'
+                        : '';
+                    var status = c.status === 'Pago'
+                        ? '<span class="tag pago">Pago' + (c.dataPagamento ? ' ' + dataBR(c.dataPagamento) : '') + '</span>'
+                        : '<span class="tag apagar">A pagar</span>';
+                    var papel = c.papel === 'CLOSER' ? '<span class="tag closer">Closer</span>' : 'Vendedor';
+                    return '<tr>' + (podePagar ? '<td>' + check + '</td>' : '') +
+                        '<td>' + dataBR(c.data) + '</td>' +
+                        (todos ? '<td>' + escapeHtml(c.beneficiario) + '</td>' : '') +
+                        '<td>' + escapeHtml(c.cliente) + '</td><td>' + escapeHtml(c.servico) + '</td>' +
+                        '<td>' + papel + (c.papel === 'CLOSER' ? '<br><small>de ' + escapeHtml(c.vendedor) + '</small>' : '') + '</td>' +
+                        '<td class="num">' + moeda(c.base) + '</td><td class="num">' + (Math.round(c.pct * 10000) / 100) + '%</td>' +
+                        '<td class="num"><b>' + moeda(c.valor) + '</b></td><td>' + status + '</td></tr>';
+                }).join('');
+                return '<div class="bloco"><h3><span>📅 Semana ' + escapeHtml(s.rotulo) + '</span>' +
+                    (podePagar && temAPagar ? '<button type="button" onclick="selecionarSemana(\'' + s.iso + '\')">Selecionar a pagar</button>' : '') + '</h3>' +
+                    '<table><thead><tr>' + (podePagar ? '<th></th>' : '') + '<th>Reserva</th>' + (todos ? '<th>Pessoa</th>' : '') +
+                    '<th>Cliente</th><th>Serviço</th><th>Papel</th><th class="num">Venda</th><th class="num">%</th><th class="num">Comissão</th><th>Status</th></tr></thead><tbody>' +
+                    linhas + '</tbody></table>' +
+                    '<div class="liq"><span>Liquidação da semana:</span><span>Vendido ' + moeda(s.volume) + '</span>' +
+                    '<span style="color:#1e8449;">Pagas ' + moeda(s.pagas) + '</span><span style="color:#c0392b;">A pagar ' + moeda(s.aPagar) + '</span></div></div>';
+            }).join('');
+            document.getElementById('semanas').innerHTML = html;
+            atualizarSelecao();
+        }
+
+        function selecionarSemana(iso) {
+            document.querySelectorAll('.sel[data-semana="' + iso + '"]').forEach(function (c) { c.checked = true; });
+            atualizarSelecao();
+        }
+
+        function selecionadas() {
+            return Array.prototype.slice.call(document.querySelectorAll('.sel:checked'));
+        }
+
+        function atualizarSelecao() {
+            var sel = selecionadas();
+            var total = sel.reduce(function (s, c) { return s + Number(c.getAttribute('data-valor')); }, 0);
+            document.getElementById('acoes').style.display = sel.length ? 'flex' : 'none';
+            document.getElementById('sel_info').innerHTML = '<b>' + sel.length + '</b> comissão(ões) selecionada(s): <b>' + moeda(total) + '</b>';
+        }
+
+        function pagarSelecionadas() {
+            var sel = selecionadas();
+            if (!sel.length) return;
+            var total = sel.reduce(function (s, c) { return s + Number(c.getAttribute('data-valor')); }, 0);
+            var caixa = document.getElementById('registrar_caixa').checked;
+            if (!confirm('Marcar ' + sel.length + ' comissão(ões) como pagas, total ' + moeda(total) + '?' + (caixa ? '\nTambém será registrada uma saída no caixa em ARS.' : ''))) return;
+            var btn = document.getElementById('btn_pagar');
+            btn.disabled = true;
+            btn.innerHTML = '<div class="spinner"></div> Salvando...';
+            api('pagarComissoes', [{ ids: sel.map(function (c) { return c.getAttribute('data-id'); }), registrarCaixa: caixa }])
+                .then(function (r) {
+                    alert('Pagamento registrado:\n' + r.pagos.map(function (p) { return p.nome + ': ' + moeda(p.total) + ' (' + p.quantidade + ')'; }).join('\n'));
+                    carregar();
+                })
+                .catch(function (e) { alert('Erro: ' + e.message); })
+                .then(function () { btn.disabled = false; btn.innerHTML = '✅ Marcar como pagas'; });
+        }
+    </script>
+</body>
+
+</html>

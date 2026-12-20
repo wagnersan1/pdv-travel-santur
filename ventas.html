@@ -17,7 +17,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="style.css">
-    <script src="script.js?v=5"></script>
+    <script src="script.js?v=7"></script>
 
     <style>
         .form-box {
@@ -71,6 +71,11 @@
          Es el recuadro blanco donde llenamos todos los datos (quien vende, a quien, qué servicio).
          ========================================================= -->
     <div class="form-box">
+
+        <div id="wrap_data_reserva" style="display:none;">
+            <label for="data_reserva">Data da reserva</label>
+            <input type="date" id="data_reserva" title="Para lançar uma venda de outro dia. Vazio = hoje.">
+        </div>
 
         <label for="funcionario">Funcionario / Vendedor</label>
         <select id="funcionario" title="Selecione um funcionário">
@@ -141,6 +146,9 @@
                 <button type="button" onclick="fecharPainelServicoAvulso()" style="background:#95a5a6; color:white; margin:0;">Cancelar</button>
             </div>
         </div>
+
+        <label for="data_servico">Data do serviço</label>
+        <input type="date" id="data_servico" title="Dia em que o serviço acontece (opcional)">
 
         <label for="adultos">Adultos</label>
         <input type="number" id="adultos" value="0" title="Quantidade de adultos">
@@ -252,6 +260,16 @@
 
             if (isGestao || funcaoLocal === "PROMOTOR") {
                 document.getElementById("area_admin").style.display = "block";
+                // Como no formulário da planilha: data da reserva e valor por pessoa digitáveis.
+                document.getElementById("wrap_data_reserva").style.display = "block";
+                var hoje = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+                document.getElementById("data_reserva").value = hoje;
+                document.getElementById("data_reserva").max = hoje;
+                ["valor_unitario", "valor_crianca", "valor_bebe"].forEach(function (id) {
+                    var el = document.getElementById(id);
+                    el.readOnly = false;
+                    el.title = el.title + " (pode ajustar)";
+                });
             }
 
             // Carregar lista de vendedores e gerentes do Google Sheets
@@ -284,8 +302,8 @@
                         var ativoUpper = String(f.ativo).toUpperCase();
 
                         if (ativoUpper === "SI") {
-                            // Admin/Gerente/SEO podem lançar a venda em nome de qualquer vendedor/gerente ativo.
-                            if (isGestao && (funcaoUpper === "VENDEDOR" || funcaoUpper === "GERENTE")) {
+                            // Admin/Gerente/SEO podem lançar a venda em nome de qualquer funcionário ativo que vende.
+                            if (isGestao && funcaoUpper !== "CAJA") {
                                 var option = document.createElement("option");
                                 option.value = f.nome;
 
@@ -597,6 +615,7 @@
             var valor_cr = Number(document.getElementById("valor_crianca").value) || 0;
             var valor_bb = Number(document.getElementById("valor_bebe").value) || 0;
             var custo_unit = Number(document.getElementById("custo_unitario").value) || 0;
+            var data_servico = document.getElementById("data_servico").value || "";
 
             if (!servico) {
                 alert("Selecione um serviço primeiro.");
@@ -616,6 +635,7 @@
                 valor_cr: valor_cr,
                 valor_bb: valor_bb,
                 custo_unitario: custo_unit,
+                data_servico: data_servico,
                 avulso: flagServicoAvulso
             });
 
@@ -628,6 +648,7 @@
             document.getElementById("valor_crianca").value = "";
             document.getElementById("valor_bebe").value = "";
             document.getElementById("custo_unitario").value = "";
+            document.getElementById("data_servico").value = "";
             flagServicoAvulso = false;
 
             renderizarCarrinho();
@@ -650,6 +671,7 @@
             document.getElementById("valor_crianca").value = item.valor_cr;
             document.getElementById("valor_bebe").value = item.valor_bb;
             document.getElementById("custo_unitario").value = item.custo_unitario;
+            document.getElementById("data_servico").value = item.data_servico || "";
             flagServicoAvulso = !!item.avulso;
 
             // Remove o item do carrinho para evitar duplicação (agora o usuário salva novamente)
@@ -677,7 +699,7 @@
                 var subtotal = (item.adultos * item.valor_ad) + (item.criancas * item.valor_cr) + (item.bebes * item.valor_bb);
                 html += `
                 <div style="display:flex; justify-content:space-between; align-items: center; padding:5px 0; border-bottom:1px solid #eee;">
-                    <span style="flex:1;"><b>${escapeHtml(item.servico)}</b> (${sumPessoas} pax)</span>
+                    <span style="flex:1;"><b>${escapeHtml(item.servico)}</b> (${sumPessoas} pax)${item.data_servico ? ' · ' + escapeHtml(item.data_servico.split('-').reverse().join('/')) : ''}</span>
                     <span style="font-weight:bold;">$ ${subtotal.toFixed(2)}</span>
                     <div style="display:flex;">
                         <button type="button" onclick="editarNoCarrinho(${index})" style="background:#f39c12; margin-left: 10px; width: 25px; height: 25px; border-radius:50%; border:none; color:white; cursor:pointer; display:flex; justify-content:center; align-items:center;" title="Editar item">✏️</button>
@@ -756,6 +778,7 @@
                 cliente: document.getElementById("cliente_buscar").value,
                 funcionario: document.getElementById("funcionario").value,
                 closer: document.getElementById("closer").value,
+                data_reserva: document.getElementById("data_reserva").value,
                 moeda: document.getElementById("moneda").value,
                 forma_pagamento: document.getElementById("forma_pagamento").value,
                 status: document.getElementById("status").value,

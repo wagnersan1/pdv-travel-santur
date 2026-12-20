@@ -72,7 +72,11 @@ function api(fn, args) {
         'getUltimoSaldo':         '/api/caja/saldo',
         'registrarMovimiento':    '/api/caja/movimiento',
         'getTaxaCambio':          '/api/cambio',
-        'registrarPagamento':     '/api/pagamentos/registrar'
+        'registrarPagamento':     '/api/pagamentos/registrar',
+        'getLiquidacao':          '/api/comissoes/liquidacao',
+        'pagarComissoes':         '/api/comissoes/pagar',
+        'previaImportacao':       '/api/importar/vendas/previa',
+        'executarImportacao':     '/api/importar/vendas/executar'
     };
 
     var path = routeMap[fn] || ('/api/' + fn);
@@ -104,7 +108,11 @@ function api(fn, args) {
         'apagarFornecedor':    ['id','usuario'],
         'registrarMovimiento': ['d'],
         'getTaxaCambio':       ['moedaDesejada'],
-        'registrarPagamento':  ['d','usuario']
+        'registrarPagamento':  ['d','usuario'],
+        'getLiquidacao':       ['filtro'],
+        'pagarComissoes':      ['d'],
+        'previaImportacao':    ['d'],
+        'executarImportacao':  ['d']
     };
     
     var names = argNames[fn] || [];
@@ -153,8 +161,12 @@ var PAGINAS_SISTEMA = [
     { key: 'dashboard',        label: 'Dashboard Vendedor' },
     { key: 'dashboardEmpresa', label: 'Dashboard Empresa' },
     { key: 'listaVentas',      label: 'Reportes (Histórico)' },
-    { key: 'painel',           label: 'Painel Avançado' }
+    { key: 'painel',           label: 'Painel Avançado' },
+    { key: 'comissoes',        label: 'Comissões (Liquidação)' }
 ];
+
+/** Páginas que todo funcionário vê: o próprio painel e as próprias comissões. */
+var PAGINAS_PADRAO = ['index', 'comissoes'];
 
 /** Papéis/funções válidos no sistema (usado no <select> de funcionario.html). */
 var FUNCOES_SISTEMA = ['ADMIN', 'SEO', 'GERENTE', 'PROMOTOR', 'PROMOTOR EXTERNO', 'VENDEDOR', 'CAJA'];
@@ -183,7 +195,7 @@ function getPermisos(funcao, extra) {
     };
     var acciones = accionesPorFuncao[chave] || ['ver'];
 
-    var paginas = ['index'];
+    var paginas = PAGINAS_PADRAO.slice();
     (extra || []).forEach(function (p) {
         if (paginas.indexOf(p) === -1) paginas.push(p);
     });

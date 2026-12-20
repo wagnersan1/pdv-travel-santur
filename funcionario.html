@@ -14,7 +14,7 @@
 
     <link rel="stylesheet" href="style.css">
 
-    <script src="script.js?v=5"></script>
+    <script src="script.js?v=7"></script>
 
     <style>
         .form {
@@ -108,7 +108,9 @@
 
             <input id="email" placeholder="Email">
 
-            <input id="comissao" placeholder="Comisión %">
+            <input id="comissao" placeholder="Comisión %" title="Comissão padrão sobre o total de cada venda própria">
+
+            <input id="comissaoCloser" placeholder="Comisión como Closer %" title="Comissão quando esta pessoa fecha a venda de outro vendedor (ex.: 3). Deixe 0 se não ganha.">
 
             <input id="salario" placeholder="Salario">
 
@@ -178,9 +180,9 @@
             var acessoFixo = (chave === 'ADMIN' || chave === 'SEO');
             var grid = document.getElementById("permissoesGrid");
             grid.innerHTML = PAGINAS_SISTEMA.map(function (p) {
-                var travada = acessoFixo || p.key === 'index';
+                var travada = acessoFixo || PAGINAS_PADRAO.indexOf(p.key) !== -1;
                 var marcada = travada || permissoesExtraAtuais.indexOf(p.key) !== -1;
-                var sufixo = acessoFixo ? ' (acesso total da função)' : (p.key === 'index' ? ' (sempre disponível)' : '');
+                var sufixo = acessoFixo ? ' (acesso total da função)' : (PAGINAS_PADRAO.indexOf(p.key) !== -1 ? ' (sempre disponível)' : '');
                 return '<label class="' + (travada ? 'bloqueada' : '') + '">' +
                     '<input type="checkbox" value="' + p.key + '"' +
                     (marcada ? ' checked' : '') + (travada ? ' disabled' : '') + '>' +
@@ -210,6 +212,7 @@
             telefone.value = "";
             email.value = "";
             comissao.value = "";
+            comissaoCloser.value = "";
             salario.value = "";
             ativo.value = "SI";
             renderPermissoesGrid();
@@ -235,7 +238,7 @@
 <tr>
 <td>${escapeHtml(f.nome)}</td>
 <td>${escapeHtml(f.funcao)}</td>
-<td>${escapeHtml(f.comissao)}%</td>
+<td>${escapeHtml(f.comissao)}%${f.comissaoCloser && Number(String(f.comissaoCloser).replace('%','').replace(',','.')) > 0 ? ' · Closer ' + escapeHtml(f.comissaoCloser) + '%' : ''}</td>
 <td>
 
 <button data-action="editar" data-id="${escapeHtml(f.id)}">Editar</button>
@@ -322,6 +325,7 @@
                 telefone: telefone.value,
                 email: email.value,
                 comissao: comissao.value,
+                comissaoCloser: comissaoCloser.value,
                 salario: salario.value,
                 ativo: ativo.value,
                 permissoes: coletarPermissoesExtras()
@@ -371,6 +375,7 @@
             telefone.value = f.telefone || "";
             email.value = f.email || "";
             comissao.value = f.comissao || "";
+            comissaoCloser.value = f.comissaoCloser || "";
             salario.value = f.salario || "";
             ativo.value = (f.ativo || "SI").toUpperCase() === "NO" ? "NO" : "SI";
             permissoesExtraAtuais = f.permissoes || [];
