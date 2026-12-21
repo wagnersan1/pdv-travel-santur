@@ -15,7 +15,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="gestao.css?v=1">
-    <script src="script.js?v=9"></script>
+    <script src="script.js?v=10"></script>
 </head>
 
 <body>
@@ -45,8 +45,8 @@
                         <p class="ajuda">Quantos pesos vale 1 unidade. Obrigatória para USD e BRL.</p></div>
                     <div><label for="g_pagamento">Pagamento ao fornecedor</label>
                         <select id="g_pagamento"><option>Liquidado</option><option>A liquidar</option></select></div>
-                    <div id="box_venda" class="largo" style="display:none;"><label for="g_venda">Venda vinculada (só Fornecedores / Passeios)</label>
-                        <select id="g_venda" onchange="mostrarCalculo()"><option value="">— sem venda vinculada —</option></select>
+                    <div id="box_venda" class="largo"><label for="g_venda">Venda vinculada (só Fornecedores / Passeios)</label>
+                        <select id="g_venda" onchange="mostrarCalculo()" disabled><option value="">— sem venda vinculada —</option></select>
                         <p class="ajuda">Para calcular o lucro: valor da venda − valor do gasto. Só aparecem vendas que ainda não têm gasto.</p></div>
                     <div class="largo"><label for="g_obs">Observação</label><input id="g_obs" placeholder="Opcional. Encargo/aporte de funcionária: escreva ENCARGO."></div>
                 </div>
@@ -158,7 +158,8 @@
 
         function mudouCategoria() {
             var forn = document.getElementById('g_categoria').value === CAT_FORN;
-            document.getElementById('box_venda').style.display = forn ? 'block' : 'none';
+            // Como na planilha: o campo fica sempre à vista, mas só vale para Fornecedores / Passeios.
+            document.getElementById('g_venda').disabled = !forn;
             if (!forn) document.getElementById('g_venda').value = '';
             mostrarCalculo();
         }
@@ -254,10 +255,29 @@
                     var tag = g.pagamento === 'Liquidado' ? '<span class="tag pago">Liquidado ' + br(g.dataLiquidacao) + '</span>' : '<span class="tag apagar">A liquidar</span>';
                     return '<tr>' + (podeLiq ? '<td>' + (g.pagamento === 'A liquidar' ? '<input type="checkbox" class="sel" value="' + escapeHtml(g.id) + '" onchange="atualizarSelecao()" style="width:auto;margin:0;">' : '') + '</td>' : '') +
                         '<td>' + br(g.data) + '</td><td>' + escapeHtml(g.descricao) + (g.observacao ? '<br><small style="color:#777">' + escapeHtml(g.observacao) + '</small>' : '') + '</td><td>' + escapeHtml(g.categoria) + '</td><td>' + escapeHtml(g.fornecedor) +
-                        '</td><td class="num">' + escapeHtml(g.moeda) + ' ' + formatMoney(g.valor) + '</td><td class="num">' + moeda(g.valorARS) + '</td><td><small>' + escapeHtml(g.vendaDesc) + '</small></td><td class="num">' +
+                        '</td><td class="num">' + escapeHtml(g.moeda) + ' ' + formatMoney(g.valor) + '</td><td class="num">' + moeda(g.valorARS) + '</td><td id="vv_' + escapeHtml(g.id) + '"><small>' + escapeHtml(g.vendaDesc) + '</small>' +
+                        (podeLiq && g.categoria === CAT_FORN ? ' <button type="button" style="width:auto;margin:2px 0 0;padding:2px 8px;font-size:12px;" onclick="abrirVinculo(\'' + escapeHtml(g.id) + '\')">🔗 ' + (g.vendaDesc ? 'Trocar' : 'Vincular venda') + '</button>' : '') +
+                        '</td><td class="num">' +
                         (g.lucro === '' ? '' : '<span class="' + (g.lucro >= 0 ? 'positivo' : 'negativo') + '">' + moeda(g.lucro) + '</span>') + '</td><td>' + tag + '</td></tr>';
                 }).join('') + '</tbody></table></div></div>';
             atualizarSelecao();
+        }
+
+        // Vincular venda a um gasto já lançado (lista das vendas que ainda não têm gasto)
+        function abrirVinculo(id) {
+            var g = dados.gastos.filter(function (x) { return String(x.id) === String(id); })[0];
+            var vendas = (opcoes && opcoes.vendas) || [];
+            document.getElementById('vv_' + id).innerHTML = '<select id="vsel_' + id + '" style="min-width:260px;"><option value="">— sem venda vinculada —</option>' +
+                vendas.map(function (v) { return '<option value="' + escapeHtml(v.chave) + '">' + escapeHtml(v.texto) + '</option>'; }).join('') + '</select> ' +
+                '<button type="button" style="width:auto;margin:2px 0;padding:2px 8px;font-size:12px;" onclick="salvarVinculo(\'' + escapeHtml(id) + '\')">Salvar</button> ' +
+                '<button type="button" style="width:auto;margin:2px 0;padding:2px 8px;font-size:12px;background:#888;" onclick="desenhar()">Cancelar</button>' +
+                (g && g.vendaDesc ? '<br><small>Atual: ' + escapeHtml(g.vendaDesc) + '</small>' : '');
+        }
+        function salvarVinculo(id) {
+            var venda = document.getElementById('vsel_' + id).value;
+            api('vincularVendaGasto', [{ id: id, venda: venda }])
+                .then(function () { carregarOpcoes(); carregar(); })
+                .catch(function (e) { alert('⚠️ ' + e.message); });
         }
 
         function selecionarALiquidar() {
